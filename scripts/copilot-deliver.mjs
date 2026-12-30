@@ -13,12 +13,13 @@ import process from 'node:process';
 import { ensureCopilotDeliver } from './ensure-copilot-deliver.mjs';
 
 function main(argv) {
-  const wantsJson = argv.includes('--json');
-
   let result;
   try {
+    // Always log to stderr: several subcommands (notably `hook-pre-tool`) emit a
+    // machine-readable JSON decision on stdout, and any extra stdout line would
+    // make that payload unparseable for the caller.
     result = ensureCopilotDeliver({
-      log: wantsJson ? () => {} : (msg) => process.stdout.write(`${msg}\n`),
+      log: (msg) => process.stderr.write(`${msg}\n`),
     });
   } catch (error) {
     process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);

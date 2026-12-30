@@ -1,0 +1,11 @@
+# Default ownership for protected copilot-deliver governance, contracts, and test gates.
+# Every entry is owned by the repository owner so that changes to these paths require an explicit
+# human review before they can land.
+
+.github/ @Torres7707
+scripts/verify.sh @Torres7707
+.copilot-deliver.json @Torres7707
+schemas/ @Torres7707
+tests/e2e/ @Torres7707
+eslint.config.* @Torres7707
+tsconfig*.json @Torres7707

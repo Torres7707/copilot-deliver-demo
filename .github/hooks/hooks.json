@@ -1,0 +1,20 @@
+{
+  "_comment": "copilot-deliver is NOT published to npm: this repo builds it from a pinned commit (d2213a8) into a gitignored .tools/copilot-deliver via scripts/ensure-copilot-deliver.mjs. The hooks therefore invoke the repo wrapper scripts/copilot-deliver.mjs instead of a bare, globally installed copilot-deliver command.",
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "type": "command",
+        "command": "node scripts/copilot-deliver.mjs hook-pre-tool",
+        "timeoutSec": 15
+      }
+    ],
+    "stop": [
+      {
+        "type": "command",
+        "command": "node scripts/copilot-deliver.mjs hook-stop",
+        "timeoutSec": 15
+      }
+    ]
+  }
+}

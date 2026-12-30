@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deliver-gates:
+    name: copilot-deliver gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.29.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Prepare copilot-deliver @ d2213a8
+        run: node scripts/ensure-copilot-deliver.mjs --json
+      - name: Doctor
+        run: node scripts/copilot-deliver.mjs doctor --json
+      - name: Verify (api:gen drift + typecheck + lint + unit + build + e2e)
+        run: node scripts/copilot-deliver.mjs verify --json
+      - name: Anti-cheat audit
+        run: node scripts/audit-gate.mjs --json
+      - name: Fail if codegen rewrote a committed artifact
+        run: git diff --exit-code -- src/api/generated
+      - name: Evidence
+        run: node scripts/copilot-deliver.mjs evidence --spec docs/specs/orders-console.md --json
+      - name: Re-verify evidence integrity
+        run: node scripts/verify-evidence.mjs --json
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: copilot-deliver-evidence
+          path: |
+            .copilot-deliver/evidence/
+            test-results/
+          retention-days: 14
+          if-no-files-found: warn
