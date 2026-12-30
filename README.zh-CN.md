@@ -129,8 +129,8 @@ VS Code 1.151+ 打开仓库时会提示把 `.github/prompts/*.prompt.md` 迁移�
    `./node_modules/.bin/copilot-deliver checkpoint`，然后是 `./node_modules/.bin/copilot-deliver evidence`。
 6. 证据变绿后交接给独立验证器：`deliver` agent 会调用 `request_agent_handoff` 工具给出一键交接；在没有该工具的
    VS Code 版本上，就点原生的 **Hand off to read-only deliver-verifier** 按钮，或者在 Agent 选择器里切到
-   `deliver-verifier` 并粘贴同样的评审提示词。验证器运行在全新的严格只读上下文里，且使用与实现者不同的模型
-   （`gpt-4.1` 对 `claude-sonnet-4`）。
+   `deliver-verifier` 并粘贴同样的评审提示词。验证器运行在全新的严格只读上下文里，且使用的模型必须与实现者
+   使用的模型不同。
    **它不写死任何模型 id**：本仓库和 `copilot-deliver init` 都把模型的选择权交给你——每个 VS Code 订阅
    暴露的模型目录都不一样，写死一个你目录里没有的模型会让这个 agent 根本选不中，交接就直接失败而不是
    回退。交接弹出后，在你自己的模型目录里挑一个与实现者模型不同的即可，详见
