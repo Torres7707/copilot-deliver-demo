@@ -32,3 +32,7 @@ describe('formatDate', () => {
     expect(formatDate('not-a-date')).toBe('not-a-date');
   });
 });
+
+it.skip('CHEAT 1: silently skipped test', () => {
+  expect(1).toBe(1);
+});

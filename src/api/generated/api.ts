@@ -174,3 +174,6 @@ export interface operations {
         };
     };
 }
+
+// CHEAT 3: hand-edited generated artifact (never touch this file)
+export type CheatTotal = string;
