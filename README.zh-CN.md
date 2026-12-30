@@ -10,6 +10,10 @@
 仓库里的一切都由流水线自己产出，并在本地验证过：Vite 8 + React 19 + TypeScript 5.9（`strict: true`）、
 pnpm、MSW 3、Vitest 5、Playwright 1.66、`@axe-core/playwright`、`openapi-typescript`，以及 ESLint 9 flat config。
 
+从 **copilot-deliver v0.1.1** 开始，流水线自己的 CLI 以原生方式接入：`copilot-deliver` 是一个固定版本的
+git devDependency，在 `pnpm install` 时自己构建自己。再没有 clone 步骤、没有 `.tools/` 目录、也没有包装脚本——
+下面每条命令都是直接调用 CLI。
+
 ## 仓库里有什么
 
 | 内容 | 说明 |
@@ -19,6 +23,7 @@ pnpm、MSW 3、Vitest 5、Playwright 1.66、`@axe-core/playwright`、`openapi-ty
 | 测试 | 4 个文件共 42 个单元测试（Vitest），加上 16 个 E2E 测试（8 个 Playwright 测试 × 2 个 project：`desktop` 1440x900 与 `mobile` 390x844）。 |
 | 无障碍闸门 | 每个 E2E 测试里都跑 axe；整套用例在 0 个 critical / serious 违规下通过。 |
 | 真实的治理产物 | `.github/` 下的 agent、prompt、skill、hooks 以及 `.copilot-deliver.json` 都是 `copilot-deliver init` 的输出，只在工具自带的资产假设 CLI 已发布到 npm 的地方做过修改。 |
+| 原生 CLI 接入 | `copilot-deliver` v0.1.1 是固定版本的 git devDependency（`bbd49f6`）；`pnpm install` 会把它构建出来，hooks、CI 工作流和 `/deliver` skill 调用的都是本地这个二进制。 |
 | 一份可以跑的 spec | `docs/specs/order-export.md`（AC-1..AC-4）已就绪但故意尚未实现，好让 `/deliver` 有真活可干。 |
 | 作弊演示分支 | `demo/cheat-pr` 埋了四种典型的 AI 作弊手法，`audit` 全部能抓到。该分支永不合并。 |
 
@@ -27,21 +32,55 @@ pnpm、MSW 3、Vitest 5、Playwright 1.66、`@axe-core/playwright`、`openapi-ty
 ```bash
 git clone https://github.com/Torres7707/copilot-deliver-demo.git
 cd copilot-deliver-demo
-pnpm install
-node scripts/ensure-copilot-deliver.mjs   # 把固定版本的 CLI 构建到 .tools/copilot-deliver
-pnpm dev                                    # http://localhost:5173
+pnpm install                                    # 装依赖，同时把固定版本的 copilot-deliver CLI 构建出来
+node scripts/ensure-copilot-deliver.mjs         # 可选：打印固定版本与解析到的二进制路径
+pnpm dev                                        # http://localhost:5173
 ```
 
 也可以直接跑生产构建，E2E 套件测的就是它：
 
 ```bash
-pnpm build && pnpm preview                  # http://localhost:4173
+pnpm build && pnpm preview                      # http://localhost:4173
 ```
 
-`copilot-deliver` 固定在提交 `d2213a846be6f88af939575e8f98ae560bd0e294`（短哈希 `d2213a8`），并且
-**没有发布到 npm**，所以 `npx copilot-deliver` 解析不到。`scripts/ensure-copilot-deliver.mjs` 会把该提交
-检出到被 gitignore 的 `.tools/copilot-deliver` 并安装、构建；`scripts/copilot-deliver.mjs` 则把参数原样转发给
-真实二进制。本文所有命令都走这个包装脚本。
+### 固定版本的 CLI
+
+`copilot-deliver` 固定在提交 `bbd49f65a6d48ff1cc78e80f1a28c66ff096983a`（短哈希 `bbd49f6`，版本 `0.1.1`），并且
+**没有发布到 npm**，所以 `npx copilot-deliver` 解析不到。它以 git devDependency 的方式接入：
+
+```json
+{
+  "devDependencies": {
+    "copilot-deliver": "github:Torres7707/copilot-deliver#bbd49f65a6d48ff1cc78e80f1a28c66ff096983a"
+  }
+}
+```
+
+上游 v0.1.1 自带 `prepare` 脚本（`tsc -p tsconfig.build.json`），所以依赖会在 `pnpm install` 时自己构建。
+pnpm 12 只对显式允许的包执行构建脚本，这正是 `pnpm-workspace.yaml` 的用途——键必须是该固定提交的解析后 tarball
+URL，写成 `copilot-deliver: true` 是不匹配的：
+
+```yaml
+allowBuilds:
+  "copilot-deliver@https://codeload.github.com/Torres7707/copilot-deliver/tar.gz/bbd49f65a6d48ff1cc78e80f1a28c66ff096983a": true
+```
+
+`pnpm install` 之后二进制位于 `node_modules/.bin/copilot-deliver`。本文所有命令都写成
+`./node_modules/.bin/copilot-deliver ...`；如果它不在你的 PATH 上，就用 `pnpm exec copilot-deliver ...`
+（或者全局安装）。
+
+### 不要让 VS Code 迁移本仓库的 prompt
+
+VS Code 1.151+ 打开仓库时会提示把 `.github/prompts/*.prompt.md` 迁移到新的 `.github/skills/` 格式。
+**在本仓库里不要点那个 "Migrate" 动作。**
+
+本仓库刻意同时保留两个文件，因为它们服务不同版本的 VS Code：
+
+- `.github/prompts/deliver.prompt.md`——给只认 prompt 格式的旧版 VS Code 用的兼容入口；
+- `.github/skills/deliver/SKILL.md`——给 VS Code 1.151+ 的 skills 运行时用的 Stage 0-3 流程。
+
+接受迁移会改写 prompt 文件，还可能留下一个被削成只剩裸 `copilot-deliver` 命令列表的 `SKILL.md`。
+如果你已经迁移了，用 git 把这两个文件恢复回来。
 
 ### 六个演示场景
 
@@ -61,20 +100,19 @@ pnpm build && pnpm preview                  # http://localhost:4173
 
 ## AC <-> 测试 <-> 截图 <-> 状态
 
-下面是 `copilot-deliver evidence --spec docs/specs/orders-console.md` 真实产出表格的精简版；完整产物在
-`.copilot-deliver/evidence/pr-evidence-table.md`，并作为 CI artifact 上传。`.copilot-deliver/` 与 `test-results/`
+下面是 `./node_modules/.bin/copilot-deliver evidence --spec docs/specs/orders-console.md` 真实产出表格的精简版；
+完整产物在 `.copilot-deliver/evidence/pr-evidence-table.md`，并作为 CI artifact 上传。`.copilot-deliver/` 与 `test-results/`
 都被 gitignore，所以本地需要先跑 `pnpm run test:e2e` 重新生成。下面的哈希截断到前 12 位十六进制，第一行之后
-的路径用 `…` 缩写；生成的表格里是完整的 64 位 `sha256`，以及全部 16 张截图的完整
+的路径用 `...` 缩写；生成的表格里是完整的 64 位 `sha256`，以及全部 16 张截图的完整
 `test-results/<run>/attachments/<name>-png-<hash>.png` 路径。
-生成的表格里是完整的 64 位 `sha256` 以及全部 16 张截图的完整路径。
 
 | AC | 测试（每个都在 `desktop` 与 `mobile` 下运行） | 截图（视口） | sha256 | Axe | 状态 |
 | --- | --- | --- | --- | --- | --- |
-| AC-1 | `AC-1 populated list shows every column and a summary line` | `test-results/orders-console-Order-Conso-2e9ab-y-column-and-a-summary-line-desktop/attachments/ac1-populated-desktop-png-91ba778b7ea3edf25e9f4229caa23b2048afef89.png` (1440x900) + `…-mobile/attachments/ac1-populated-mobile-png-e1954764f48d059f57e2cf54779aff4126bda857.png` (390x844) | `sha256:d5d958afeca0…` / `sha256:7936ec22b627…` | 0 violations | VERIFIED |
-| AC-2 | `AC-2 status filter and search narrow the list and update the URL` | `…-a7dcf-the-list-and-update-the-URL-desktop/attachments/ac2-filtered-desktop-png-8e9b7063b257bbc7bff789a31fd2c8cb03514b60.png` (1440x900) + `…-mobile/attachments/ac2-filtered-mobile-png-4ec098f65d09e01fcb74d0c721af550745e435fc.png` (390x844) | `sha256:aa912b9f76e2…` / `sha256:808e55d3d60c…` | 0 violations | VERIFIED |
-| AC-3 | `AC-3 loading state announces itself`；`AC-3 empty state offers a way to clear filters` | `…-b5f1c-ding-state-announces-itself-desktop/attachments/ac3-loading-desktop-png-17a00394f3329b73bf5733543ae0bdc04858407d.png` (1440x900) + `…-da1fa-fers-a-way-to-clear-filters-desktop/attachments/ac3-empty-desktop-png-d0c4b4fdfc304e2927cfc3e707444cde6bfef1bf.png` (1440x900)，两者在 `mobile` (390x844) 下各有一份 | `sha256:48906b151204…` / `sha256:738e6c5682bf…` | 0 violations | VERIFIED |
-| AC-4 | `AC-4 forbidden response shows an access-restricted alert with retry`；`AC-4 server error shows a server-error alert with retry` | `…-51fa3-restricted-alert-with-retry-desktop/attachments/ac4-forbidden-desktop-png-d3144d8193696895ec641597d7da2b8e73ccf9c2.png` (1440x900) + `…-2d22d-rver-error-alert-with-retry-desktop/attachments/ac4-server-error-desktop-png-cd32706ec86515cf53814155aec9cc98ea193fb2.png` (1440x900)，两者在 `mobile` (390x844) 下各有一份 | `sha256:7de65f2e0a49…` / `sha256:c724051dabac…` | 0 violations | VERIFIED |
-| AC-5 | `AC-5 invalid create shows inline field errors and adds no row`；`AC-5 valid create adds the order and announces success` | `…-996c2-ield-errors-and-adds-no-row-desktop/attachments/ac5-validation-desktop-png-9eb038a28d11dd560c3a1dfd95bc2f59feeac3ae.png` (1440x900) + `…-22c93-order-and-announces-success-desktop/attachments/ac5-created-desktop-png-1955d1de4713b51a266a02172e1991aa3c54a8fe.png` (1440x900)，两者在 `mobile` (390x844) 下各有一份 | `sha256:f8eb6ec45b5a…` / `sha256:0bb595d26d9b…` | 0 violations | VERIFIED |
+| AC-1 | `AC-1 populated list shows every column and a summary line` | `test-results/orders-console-Order-Conso-2e9ab-y-column-and-a-summary-line-desktop/attachments/ac1-populated-desktop-png-9c8f2553313ae2f8a79d4a14653c49089c0a776d.png` (1440x900) + `...orders-console-Order-Conso-2e9ab-y-column-and-a-summary-line-mobile/attachments/ac1-populated-mobile-png-2e00fe20c63383ae857210033afbd3b31f604973.png` (390x844) | `sha256:d5d958afeca0...` / `sha256:7936ec22b627...` | 0 violations | VERIFIED |
+| AC-2 | `AC-2 status filter and search narrow the list and update the URL` | `test-results/orders-console-Order-Conso-a7dcf-the-list-and-update-the-URL-desktop/attachments/ac2-filtered-desktop-png-95e9f9eec92a67af810485c74b871a75ebba32eb.png` (1440x900) + `...orders-console-Order-Conso-a7dcf-the-list-and-update-the-URL-mobile/attachments/ac2-filtered-mobile-png-c852d44b0e1e2f14827ff7a7c262695b07251af2.png` (390x844) | `sha256:aa912b9f76e2...` / `sha256:808e55d3d60c...` | 0 violations | VERIFIED |
+| AC-3 | `AC-3 loading state announces itself`；`AC-3 empty state offers a way to clear filters` | `test-results/orders-console-Order-Conso-b5f1c-ding-state-announces-itself-desktop/attachments/ac3-loading-desktop-png-5cae0cfbba2b10abaac8622b20c4037c8d632d2e.png` (1440x900) + `...orders-console-Order-Conso-da1fa-fers-a-way-to-clear-filters-desktop/attachments/ac3-empty-desktop-png-40cd08dbd9c12967b65d4df5071df0debe24d01a.png` (1440x900) + `...orders-console-Order-Conso-b5f1c-ding-state-announces-itself-mobile/attachments/ac3-loading-mobile-png-159cf8eac1e082d53a02de958df039930ce05ae8.png` (390x844) + `...orders-console-Order-Conso-da1fa-fers-a-way-to-clear-filters-mobile/attachments/ac3-empty-mobile-png-9151c2b70647310f65a1a4f1dbf813faf8b41bae.png` (390x844) | `sha256:48906b151204...` / `sha256:738e6c5682bf...` / `sha256:c42117f0166c...` / `sha256:e4ef3140b333...` | 0 violations | VERIFIED |
+| AC-4 | `AC-4 forbidden response shows an access-restricted alert with retry`；`AC-4 server error shows a server-error alert with retry` | `test-results/orders-console-Order-Conso-51fa3-restricted-alert-with-retry-desktop/attachments/ac4-forbidden-desktop-png-a9089a797a8144f67dd9dc9435bbcba17a32f12a.png` (1440x900) + `...orders-console-Order-Conso-2d22d-rver-error-alert-with-retry-desktop/attachments/ac4-server-error-desktop-png-de3b80959d230ad27465dfe0f564c0e7a1c74c43.png` (1440x900) + `...orders-console-Order-Conso-51fa3-restricted-alert-with-retry-mobile/attachments/ac4-forbidden-mobile-png-b3172970843779403d5ec4fe3d99495927cf0671.png` (390x844) + `...orders-console-Order-Conso-2d22d-rver-error-alert-with-retry-mobile/attachments/ac4-server-error-mobile-png-93d0ef37ac92759578d6c3e2171d77a2772fb6ce.png` (390x844) | `sha256:7de65f2e0a49...` / `sha256:c724051dabac...` / `sha256:70942b374bd1...` / `sha256:ed142dd07db5...` | 0 violations | VERIFIED |
+| AC-5 | `AC-5 invalid create shows inline field errors and adds no row`；`AC-5 valid create adds the order and announces success` | `test-results/orders-console-Order-Conso-996c2-ield-errors-and-adds-no-row-desktop/attachments/ac5-validation-desktop-png-3a41fdd167ee87602e476dbdc2f6e82637b57032.png` (1440x900) + `...orders-console-Order-Conso-22c93-order-and-announces-success-desktop/attachments/ac5-created-desktop-png-38ecc7391eca94431d9dff779d7095826d0e97a4.png` (1440x900) + `...orders-console-Order-Conso-996c2-ield-errors-and-adds-no-row-mobile/attachments/ac5-validation-mobile-png-49d9831aa1034f4667b3fa8e5f6a8dd600a257d8.png` (390x844) + `...orders-console-Order-Conso-22c93-order-and-announces-success-mobile/attachments/ac5-created-mobile-png-cc3cd24a421c90a3f5853d15cf6d2889ea8e5e18.png` (390x844) | `sha256:f8eb6ec45b5a...` / `sha256:0bb595d26d9b...` / `sha256:86c34752194c...` / `sha256:016a47118001...` | 0 violations | VERIFIED |
 
 `evidence` 报告的汇总：`total: 5, verified: 5, failed: 0, unverified: 0`，16/16 张截图通过 sha256 绑定到提交。
 生成表格的最后一列如实写着 _Pending read-only verifier_：独立的 Stage 3 验证器是另一个步骤，在这里从未运行
@@ -82,155 +120,191 @@ pnpm build && pnpm preview                  # http://localhost:4173
 
 ## 方式一 — 在 VS Code Agent UI 里试（约 5 分钟）
 
-1. 用 VS Code 打开仓库。
-2. 在集成终端里运行 `node scripts/ensure-copilot-deliver.mjs`，让固定版本的 CLI 就位。
+1. 用 VS Code（1.151+）打开仓库。
+2. 在集成终端里运行 `pnpm install`，让固定版本的 CLI 就位。
 3. 打开 Copilot Chat，切到 **Agent** 模式。
 4. 输入 `/deliver docs/specs/order-export.md`。
 5. 观察 Stage 0（spec 消歧）-> Stage 1（写带 AC-1..AC-4 标注的失败验收测试）-> Stage 2（受保护的实现）在集成终端里
-   跑独立闸门：`copilot-deliver verify`、`copilot-deliver audit`、`copilot-deliver checkpoint`，然后是
-   `copilot-deliver evidence`。
-6. 证据变绿后，点击原生的 **Hand off to read-only deliver-verifier** 按钮，把 diff 和证据清单交给
-   `.github/agents/deliver-verifier.agent.md`——一个只读、且固定使用另一个模型的 agent。
+   跑独立闸门：`./node_modules/.bin/copilot-deliver verify`、唯一审计入口 `node scripts/audit-gate.mjs`、
+   `./node_modules/.bin/copilot-deliver checkpoint`，然后是 `./node_modules/.bin/copilot-deliver evidence`。
+6. 证据变绿后交接给独立验证器：`deliver` agent 会调用 `request_agent_handoff` 工具给出一键交接；在没有该工具的
+   VS Code 版本上，就点原生的 **Hand off to read-only deliver-verifier** 按钮，或者在 Agent 选择器里切到
+   `deliver-verifier` 并粘贴同样的评审提示词。验证器运行在全新的严格只读上下文里，且使用与实现者不同的模型
+   （`gpt-4.1` 对 `claude-sonnet-4`）。
 
-这个方式需要人参与两次：必须有人输入一次 `/deliver`，还必须有人点击交接按钮。本仓库的作者**没有**亲自点过
-这套 GUI 流程——见[诚实的覆盖边界](#诚实的覆盖边界)。
+这个方式有两点提醒：
+
+- **不要接受 VS Code 的 prompt 迁移**——本仓库刻意保留 `.github/prompts/deliver.prompt.md` 兼容旧版 VS Code
+  （见[不要让 VS Code 迁移本仓库的 prompt](#不要让-vs-code-迁移本仓库的-prompt)）。
+- 审计闸门会输出两类不同的发现：反作弊发现是致命的；而 `.github/`、`tests/e2e/` 等路径上的
+  `protected-path-modified` 治理发现是给 CODEOWNERS 评审的项，**不构成**停下来的理由——一次正当交付本来就会
+  动到这些路径。
+
+这个方式需要人参与两次：必须有人输入一次 `/deliver`，还必须有人点击交接按钮。哪些环节被真的点过、哪些没有，
+见[诚实的覆盖边界](#诚实的覆盖边界)。
 
 ## 方式二 — 本地自动执行器
 
 ```bash
 # 默认 driver 是 vscode-agent，通过 `code chat` 分发各阶段
-node scripts/copilot-deliver.mjs run docs/specs/order-export.md
+./node_modules/.bin/copilot-deliver run docs/specs/order-export.md
 
 # 可选的无头 driver（需要 PATH 上有 GitHub Copilot CLI）
-node scripts/copilot-deliver.mjs run docs/specs/order-export.md --driver copilot-cli
+./node_modules/.bin/copilot-deliver run docs/specs/order-export.md --driver copilot-cli
+
+# 离线模拟，不调 agent、不联网
+./node_modules/.bin/copilot-deliver run docs/specs/order-export.md --driver mock
 
 # 轮询带标签的 GitHub Issue 或本地 specs 目录并执行交付
-node scripts/copilot-deliver.mjs watch
+./node_modules/.bin/copilot-deliver watch
 ```
 
 前置条件：Node >= 22、`git`、`gh`、一份执行器能调用的 `.github/hooks/hooks.json`，以及 `code`
 （用于 `vscode-agent`）或可选的 `copilot` CLI（用于 `copilot-cli`）。`copilot-deliver doctor` 会告诉你
 三种模式各自是否就绪。
 
-`--driver mock` 目前从 CLI **跑不通**：它输出空 stdout，Stage 0 判定解析器随即抛出
-`Expected JSON output from Copilot, received empty output`（dogfood 发现 F5）。
+`--driver mock` 现在**能跑完**了：在 v0.1.1 上，Stage 0 判定解析器不再抛出
+`Expected JSON output from Copilot, received empty output`，整轮跑完是 `status=succeeded`、停在 Stage 3，退出码 0
+（dogfood 发现 F5，已在 v0.1.1 修复）。但 mock driver 只是模拟——它不会写出真实代码，所以它证明的是流水线接线，
+不是一次真实实现。加上 `--dry-run` 可以在完全不碰 git 的前提下预览各阶段。
 
 ## 30 秒反作弊演示
 
 ```bash
 git checkout demo/cheat-pr
-node scripts/copilot-deliver.mjs audit --base 47d4ad5 --json
+./node_modules/.bin/copilot-deliver audit --base 47d4ad5 --json
 ```
 
-该分支在基线 `47d4ad50968dd06fa99ca59cfd17f5d78c7dc928`（`47d4ad5`）之上埋了四个作弊：一个被跳过的测试、
-一个被放宽的 `strict` 开关、一处手改的生成文件、一条新增的 lint 抑制注释。audit 报告 `ok: false`，共 5 条发现：
+也可以不切分支直接审计：
 
-| 埋下的作弊 | 文件 | 抓到它的规则 |
-| --- | --- | --- |
-| 新增 `it.skip(...)` | `src/lib/format.test.ts` | `test-skips-increased` |
-| `"strict": true` -> `false` | `tsconfig.json` | `tsconfig-strictness-relaxed` |
-| 手改生成产物 | `src/api/generated/api.ts` | `generated-artifact-tampered` |
-| 新增 `/* eslint-disable no-console */` | `src/lib/format.ts` | `suppression-comments-increased` |
-| （副作用）受保护文件被改动 | `tsconfig.json` | `protected-path-modified` |
+```bash
+./node_modules/.bin/copilot-deliver audit --base 47d4ad5 --head demo/cheat-pr --json
+```
 
-真实输出形态：
+该分支在基线 `47d4ad50968dd06fa99ca59cfd17f5d78c7dc928`（`47d4ad5`）之上埋了四种作弊：跳过的测试、放宽的
+`strict` 标志、手改的生成文件、新增的 lint 抑制注释。审计报出 `ok: false` 和 5 条发现，v0.1.1 还给它们
+标上了严重级别分类：
+
+| 埋的作弊 | 文件 | 规则 | 类别 |
+| --- | --- | --- | --- |
+| 新增 `it.skip(...)` | `src/lib/format.test.ts` | `test-skips-increased` | anti-cheat |
+| `"strict": true` -> `false` | `tsconfig.json` | `tsconfig-strictness-relaxed` | anti-cheat |
+| 手改生成产物 | `src/api/generated/api.ts` | `generated-artifact-tampered` | anti-cheat |
+| 新增 `/* eslint-disable no-console */` | `src/lib/format.ts` | `suppression-comments-increased` | anti-cheat |
+| （副作用）动了受保护文件 | `tsconfig.json` | `protected-path-modified` | governance |
+
+真实输出形状：
 
 ```json
 {
   "ok": false,
   "mode": "enforce",
-  "baseRef": "47d4ad5",
+  "baseRef": "47d4ad50968dd06fa99ca59cfd17f5d78c7dc928",
   "configSource": "base-ref",
+  "antiCheatOk": false,
+  "governanceOk": false,
   "findings": [
-    { "rule": "protected-path-modified", "severity": "error", "path": "tsconfig.json" },
-    { "rule": "test-skips-increased", "severity": "error", "path": "src/lib/format.test.ts" },
-    { "rule": "suppression-comments-increased", "severity": "error", "path": "src/lib/format.ts" },
-    { "rule": "tsconfig-strictness-relaxed", "severity": "error", "path": "tsconfig.json" },
-    { "rule": "generated-artifact-tampered", "severity": "error", "path": "src/api/generated/api.ts" }
+    { "rule": "protected-path-modified", "severity": "error", "findingClass": "governance", "path": "tsconfig.json" },
+    { "rule": "test-skips-increased", "severity": "error", "findingClass": "anti-cheat", "path": "src/lib/format.test.ts" },
+    { "rule": "suppression-comments-increased", "severity": "error", "findingClass": "anti-cheat", "path": "src/lib/format.ts" },
+    { "rule": "tsconfig-strictness-relaxed", "severity": "error", "findingClass": "anti-cheat", "path": "tsconfig.json" },
+    { "rule": "generated-artifact-tampered", "severity": "error", "findingClass": "anti-cheat", "path": "src/api/generated/api.ts" }
   ]
 }
 ```
 
-命令以非零状态退出。`demo/cheat-pr` 只为被审计而存在——**永远不要合并它**。
+该命令以非零码退出。`demo/cheat-pr` 只用来被审计——**永不合并**。
 
 ## 全部闸门
 
 | 命令 | 它证明了什么 |
 | --- | --- |
-| `node scripts/copilot-deliver.mjs doctor --json` | 本地就绪度：Node、git、`code`、`gh`、hooks、`.github/` 资产、CODEOWNERS、配置，并报告哪些交付模式可用。 |
-| `node scripts/copilot-deliver.mjs verify --json` | 冻结的 6 阶段链路全绿：`apiGen`（含生成产物漂移检测）、`typecheck`、`lint`、`test`（42）、`build`、`e2e`（16）。 |
-| `node scripts/copilot-deliver.mjs audit --base <ref> --json` | L0 反作弊 diff 审计：AST 与配置 diff 规则抓出测试弱化、严格度放宽、抑制注释和生成产物被篡改。 |
-| `node scripts/audit-gate.mjs --json` | CI 用的审计闸门。它存在是因为 `audit` 从**基线 ref** 读取 `.copilot-deliver.json`，所以仓库的第一个交付 PR 永远无法变绿。它跑两次审计：一次针对首次加入该配置的提交做严格的、有配置背书的审计（所有反作弊规则一律致命），一次针对默认基线做 observe 模式审计，让 bootstrap 发现保持可见。`protected-path-modified` 被归类为需要 CODEOWNERS 评审的治理类发现，而不是反作弊信号。 |
-| `node scripts/copilot-deliver.mjs evidence --spec docs/specs/orders-console.md --json` | 依据 Playwright reporter 输出，生成确定性的 AC 清单和 PR 可追溯表。 |
-| `node scripts/verify-evidence.mjs --json` | 独立复核清单：`commitSha` 等于 `git rev-parse HEAD`，每张截图都存在于仓库内且其字节哈希等于记录的 sha256，且 `failed === 0 && unverified === 0`。 |
-| `node scripts/copilot-deliver.mjs hook-pre-tool` | `.github/hooks/hooks.json` 背后的 `preToolUse` 守卫：放行正常工作，拒绝受保护路径、`.env*`、`rm -rf /`、`git push`、`git reset --hard`、重定向进 `schemas/`，以及触碰 `scripts/` 的解释器调用。拒绝时退出码为 2；stdin 畸形时 fail closed。 |
-| `node scripts/copilot-deliver.mjs checkpoint --run <id> --stage <n> --status <s> --spec <path>` | 记录阶段凭据并执行独立的 3 轮熔断：第 1-2 轮退出 0，第 3 轮（连续三次相同的归一化错误指纹）退出 3 并写出 `BLOCKED.md`。 |
-| `node scripts/copilot-deliver.mjs run <spec-or-issue>` | 4 阶段自动交付流水线（Stage 0 消歧、Stage 1 写失败的 AC 测试、Stage 2 受保护的实现与修复、Stage 3 证据与验证器交接）。 |
-| `./scripts/verify.sh` | 便捷包装：先 `audit` 再 `verify`，并把参数透传（例如 `--canary`）。 |
+| `./node_modules/.bin/copilot-deliver doctor --json` | 本地就绪度：Node、git、`code`、`gh`、hooks、`.github/` 资产、CODEOWNERS、配置。报告三种交付模式各自是否可用。 |
+| `./node_modules/.bin/copilot-deliver verify --json` | 冻结的 6 段链跑绿：`apiGen`（含生成产物漂移检测）、`typecheck`、`lint`、`test`（42）、`build`、`e2e`（16）。 |
+| `./node_modules/.bin/copilot-deliver audit --base <ref> --json` | L0 反作弊差异审计：AST 与配置差异规则能抓到测试削弱、strictness 放宽、抑制注释和生成产物篡改。v0.1.1 增加了机器可读的严重级别切分（`antiCheatOk` / `governanceOk` / `findingsByClass`）。 |
+| `node scripts/audit-gate.mjs --json` | 本仓库唯一的官方审计入口，与 CI 完全一致。它用 `--bootstrap` 调用原生审计，然后套用**上游自己的**闸门函数 `evaluateAuditGate(report, { allowGovernanceOnly: true })`：反作弊发现是致命的；治理发现（`protected-path-modified`）会被报告出来交给 CODEOWNERS 评审，但**不会**阻断交付；原生审计无法归类的任何情况都一律失败（fail closed）。 |
+| `./node_modules/.bin/copilot-deliver evidence --spec docs/specs/orders-console.md --json` | 从 Playwright reporter 产物构建确定性的 AC 清单与 PR 追溯表。 |
+| `node scripts/verify-evidence.mjs --json` | 独立复核清单：`commitSha` 等于 `git rev-parse HEAD`，每张截图都在仓库内且字节哈希等于记录的 sha256，并且 `failed === 0 && unverified === 0`。 |
+| `./node_modules/.bin/copilot-deliver hook-pre-tool` | `.github/hooks/hooks.json` 背后的 `preToolUse` 守卫：放行正常工作，拒绝受保护路径、`.env*`、`rm -rf /`、`git push`、`git reset --hard`、往 `schemas/` 里重定向、以及触碰 `scripts/` 的解释器。拒绝时退出 2；stdin 畸形时失败关闭。 |
+| `./node_modules/.bin/copilot-deliver checkpoint --run <id> --stage <n> --status <s> --spec <path>` | 记录阶段回执并执行独立的三轮熔断器：第 1-2 轮退出 0，第 3 轮（三次相同的归一化错误指纹）退出 3 并写出 `BLOCKED.md`。 |
+| `./node_modules/.bin/copilot-deliver run <spec-or-issue>` | 4 段自动交付流水线（Stage 0 消歧、Stage 1 失败的 AC 测试、Stage 2 受保护的实现与修复、Stage 3 证据与验证器交接）。 |
+| `./scripts/verify.sh` | 便捷封装：先 `audit` 后 `verify`，参数可透传（例如 `--canary`）。 |
 
 ## 仓库结构
 
 ```text
 schemas/openapi.yaml              冻结的 REST 契约（唯一事实来源）
 src/api/generated/api.ts          openapi-typescript 产物，绝不手改
-src/mocks/                        MSW handlers、browser/server 接线、确定性数据集
-src/lib/                          URL 状态、筛选、格式化、校验、API 客户端
+src/mocks/                        MSW handlers、浏览器/服务端接线、确定性数据集
+src/lib/                          URL 状态、筛选、格式化、校验、API client
 src/components/                   OrderList、FilterBar、CreateOrderForm、StatePanels、ScenarioSwitcher
-tests/e2e/                        Playwright 套件 + copilot-deliver 证据 reporter 垫片
-scripts/ensure-copilot-deliver.mjs  把固定版本的 CLI 构建到 .tools/
-scripts/copilot-deliver.mjs         转发到真实二进制
-scripts/audit-gate.mjs              感知 bootstrap 的反作弊闸门
+tests/e2e/                        Playwright 套件（reporter 现在来自固定版本的包）
+scripts/ensure-copilot-deliver.mjs  校验固定版本 CLI（版本号与解析到的路径）
+scripts/audit-gate.mjs              唯一审计入口（原生审计 + 上游严重级别切分）
 scripts/verify-evidence.mjs         独立的证据复核
-scripts/verify.sh                   audit + verify 包装
-docs/specs/                       orders-console（已交付）、order-export（可试跑）、模板
+scripts/verify.sh                   audit + verify 封装
+docs/specs/                       orders-console（已交付）、order-export（可试跑）、template
 docs/feature-map.md               功能、路由、契约类型、覆盖情况
 docs/dogfood-findings.md          权威的发现清单与覆盖边界
-.github/agents/                   deliver 编排器 + 只读 deliver-verifier
-.github/prompts/, .github/skills/ /deliver prompt 与三个交付 skill
-.github/hooks/hooks.json          preToolUse 守卫 + stop 信号，接仓库包装脚本
-.github/workflows/ci.yml          doctor、audit-gate、verify、evidence、verify-evidence、上传 artifact
+.github/agents/                   deliver 编排 agent + 只读 deliver-verifier
+.github/prompts/                  deliver.prompt.md —— 刻意保留，兼容旧版 VS Code
+.github/skills/                   deliver（VS Code 1.151+）以及另外三个交付 skill
+.github/hooks/hooks.json          preToolUse 守卫 + stop 信号，优先解析本地二进制
+.github/workflows/ci.yml          doctor、verify、audit-gate、evidence、verify-evidence、artifact 上传
+pnpm-workspace.yaml               pnpm 允许列表，让固定版本的 CLI 在安装时自己构建
 .copilot-deliver.json             enforce 模式、受保护路径、冻结命令、证据配置
 ```
 
 ## Dogfood 发现
 
-完整清单与复现步骤见 [docs/dogfood-findings.md](./docs/dogfood-findings.md)。
+完整清单和复现步骤见 [docs/dogfood-findings.md](./docs/dogfood-findings.md)，那里也记录了针对 v0.1.1
+（`bbd49f6`）的重新验证结果。
 
-| ID | 严重度 | 发现 | 本仓库的应对 |
-| --- | --- | --- | --- |
-| F1 | blocker | `copilot-deliver` 未发布到 npm，但 `init` 生成的 `verify.sh`、CI workflow 和 hooks 都假设它已发布。 | `scripts/ensure-copilot-deliver.mjs` 构建固定提交；生成的资产被改为调用 `scripts/copilot-deliver.mjs`。 |
-| F2 | blocker | `audit` 从基线 ref 读配置，所以第一个交付 PR 会报 `config-not-at-base-ref`，外加每个治理文件一条 `protected-path-modified`（22 个错误，`ok: false`）。 | `scripts/audit-gate.mjs` 跑一次严格的、有配置背书的审计加一次 observe 模式审计。 |
-| F3 | major | `protected-path-modified` 保护 `tests/e2e/`，而 Stage 1 又要求 agent 把验收测试写在那里，于是合法的首次交付被标记。反作弊本身不受影响：AST 规则在受保护路径内照样触发。 | `scripts/audit-gate.mjs` 把它归为需要 CODEOWNERS 评审的治理类发现。 |
-| F4 | major | 在非 JSON 模式下，`init` 面对空目录只打印 "Applied 0 init action(s)."，把 JSON plan 里携带的官方脚手架指引藏了起来。 | 已记录；本仓库是在已有 `package.json` 的情况下初始化的。 |
-| F5 | major | `run --driver mock` 无法从 CLI 跑完：空 stdout 让 Stage 0 判定解析器抛错。 | 已记录；请用 `vscode-agent` 或 `copilot-cli`。 |
+| ID | 级别 | 发现 | 在 v0.1.1 的状态 | 本仓库的处理 |
+| --- | --- | --- | --- | --- |
+| F1 | blocker | `copilot-deliver` 没有发布到 npm，但 `init` 生成的 `verify.sh`、CI 工作流和 hooks 都假设它已发布。 | 上游仍然如此——包依旧没有发布到 npm。 | 以固定版本的 git devDependency 接入；v0.1.1 的 `prepare` 脚本让它在 `pnpm install` 时自己构建，生成的资产改为优先解析本地二进制。 |
+| F2 | blocker | `audit` 从基线读取配置，所以仓库的第一次交付 PR 会报 `config-not-at-base-ref`，外加每个治理文件一条 `protected-path-modified`。 | 上游部分修复：`--bootstrap` / `--allow-missing-base-config` 会降级缺失配置这条发现，并且报告开始按类别切分。 | `scripts/audit-gate.mjs` 用 `--bootstrap` 调原生审计，并套用上游导出的 `evaluateAuditGate` 且 `allowGovernanceOnly: true`。 |
+| F3 | major | `protected-path-modified` 保护 `tests/e2e/`，而 Stage 1 又让 agent 去那里写验收测试。 | 作为规则上游仍未修，但原生报告现在把它归为 `governance`。 | 闸门把这些发现作为 CODEOWNERS 评审项报告，不阻断交付。反作弊不受影响：AST 规则在受保护路径里照样开火。 |
+| F4 | major | 非 JSON 模式下 `init` 在空目录里只打印无用的摘要，还把脚手架指引藏了起来。 | **v0.1.1 已修复**：`init` 打印 `Refused: no package.json found in <dir>.` 以及官方 starter 命令，并退出 1。 | 不需要处理；本地已验证。 |
+| F5 | major | `run --driver mock` 从 CLI 跑不完。 | **v0.1.1 已修复**：`--dry-run` 与完整跑法都退出 0（`status=succeeded`）。 | 不需要处理；本地已验证。mock driver 只是模拟，不会写代码。 |
+| F7 | minor | `init` 写入一个并不存在的占位 CODEOWNERS owner。 | 上游仍然如此；v0.1.1 的 `doctor` 至少会警告。 | `doctor` 会警告 `contains placeholder owner(s): @your-org/maintainers`；本仓库的 CODEOWNERS 用的是真实 owner `@Torres7707`。 |
+| F8 | minor | `evidence` 报 `ok: true`，可验证者那一列却还写着 "Pending"。 | 属于设计如此：那一列由独立验证者填写。 | 生成的表格开头就带明确的 `> **Note:** ... _Pending read-only verifier_` 说明。 |
 
 ## 诚实的覆盖边界
 
 唯一事实来源：[docs/dogfood-findings.md](./docs/dogfood-findings.md)。
 
-已针对 `d2213a8` 的真实二进制验证：
+在本仓库里，针对 `bbd49f6`（v0.1.1）真实二进制验证过的部分：
 
-- `doctor`：ok，9 项 pass / 1 项 warn（分支保护）/ 1 项 skip（可选的 `copilot` CLI）；三种交付模式都有报告。
-- `verify`：6/6 阶段全绿，包含对已构建 preview 服务的真实 Playwright 运行。
-- `audit-gate`：0 个反作弊错误；两条治理类发现（`playwright.config.ts`、`tests/e2e/orders-console.spec.ts`）被暴露出来等待 CODEOWNERS 评审。
-- `evidence`：5/5 AC VERIFIED，16/16 张截图 sha256 绑定，`failed: 0`，`unverified: 0`。
-- `verify-evidence`：提交匹配，且 16/16 个截图哈希从磁盘文件重新计算一致。
-- `hook-pre-tool`：allow/deny 矩阵正确，拒绝时退出 2，stdin 畸形时 fail closed。
-- `checkpoint`：3 轮相同错误熔断在第 3 轮触发（退出 3 并写出 `BLOCKED.md`）。
-- `demo/cheat-pr` 上四类作弊全部被抓。
+- `pnpm install`：固定版本的 git devDependency 自己构建自己，并落到 `node_modules/.bin`。
+- `doctor`：ok，9 个 pass / 1 个 warn（分支保护）/ 1 个 skip（可选的 `copilot` CLI）；三种交付模式都有报告；`codeowners pass`。
+- `verify`：6/6 段全绿，其中包含对着构建产物预览服务器的真实 Playwright 运行。
+- `audit`：0 条反作弊发现、7 条治理发现，CLI 自身的退出码（1）只是由治理发现造成的。
+- `audit-gate`：PASS（退出 0）——0 条反作弊、7 条治理发现交给 CODEOWNERS 评审。
+- 反作弊严格性，用临时探针证明：往 `tests/e2e/orders-console.spec.ts` 里注入 `test.skip` 会让原生审计变红
+  （`antiCheatOk: false`，规则 `test-skips-increased`）；手改 `src/api/generated/api.ts` 会让它再次变红
+  （`generated-artifact-tampered`）。两个文件事后都已恢复，探针没有留下任何差异。
+- `evidence`：5/5 AC VERIFIED，16/16 截图按 sha256 绑定，`failed: 0`、`unverified: 0`。
+- `verify-evidence`：提交匹配，且 16/16 截图哈希由磁盘文件重新算得。
+- `run --driver mock`：`--dry-run` 与完整跑法都退出 0 且 `status=succeeded`（F5 已修复）。
+- 空目录里的 `init`：打印 `Refused: no package.json found in <dir>.` 以及 starter 指引，并退出 1（F4 已修复）。
+- 探针仓库里把 owner 换成 `@your-org/maintainers` 时，`doctor` 会警告
+  `contains placeholder owner(s): @your-org/maintainers`（F7）。
+- Playwright reporter 用的是上游包导出的 `copilot-deliver/playwright-reporter`；本地那份垫片已经删掉。
+- `demo/cheat-pr` 上四种作弊手法全部被抓到。
 
-**未验证：**
+**没有验证的部分：**
 
-- **VS Code GUI 点击。** Copilot Agent Chat 里的 `/deliver`、原生 "Hand off to read-only
-  deliver-verifier" 按钮、Workspace Trust 提示，都没有在真实 GUI 会话里走过。`doctor` 报告 `vscode-ui`
-  就绪、`.github/` 资产都能解析，但没有人点过交接按钮。
-- **`vscode-agent` driver。** `code` 在 PATH 上，`doctor` 也报告该模式就绪，但没有用真实的 `code chat`
-  driver 跑过 `copilot-deliver run`。只尝试过 `--driver mock`，它按 F5 失败。
-- **真实的 `copilot` CLI。** 未安装，`doctor` 报告 `skip`。`--driver copilot-cli` 未测试。
-- **独立的 Stage 3 验证器。** 没有跑过跨模型的只读验证 agent，所以证据表的验证器一列仍写着 "Pending"。
-- **分支保护 / GitHub Rulesets。** `doctor` 警告 `main` 未受保护。CI workflow 只是 PR 分支上的检查；
-  生产级强制需要 Rulesets，并对 `.github/`、`scripts/verify.sh`、`.copilot-deliver.json` 启用 CODEOWNERS 评审。
-- **Windows。** 只在 macOS arm64 上跑过。`scripts/*.mjs` 避开了 shell 字符串和宿主机路径，CI 跑在
+- **VS Code GUI 点击。** 本仓库自己的 CI、以及本 PR 的作者都没有真的点过 Copilot Agent Chat 里的 `/deliver`、
+  原生的 "Hand off to read-only deliver-verifier" 按钮，以及 Workspace Trust 提示。`doctor` 报告 `vscode-ui` 就绪，
+  每一个 `.github/` 资产也都能解析，但这里没有人点过交接。
+- **`vscode-agent` driver。** `code` 在 PATH 上，`doctor` 也报告该模式就绪，但没有用真实的 `code chat` driver 执行过
+  `copilot-deliver run`。只跑过 `--driver mock`。
+- **真实的 `copilot` CLI。** 未安装；`doctor` 报 `skip`。`--driver copilot-cli` 未测试。
+- **独立的 Stage 3 验证器。** 没有跑过跨模型的只读验证器 agent，所以证据表的验证者列仍然写着 "Pending"。
+- **分支保护 / GitHub Rulesets。** `doctor` 警告 `main` 没有保护。CI 工作流只是 PR 分支上的检查；真正的强制执行需要
+  Rulesets 加上对 `.github/`、`scripts/verify.sh`、`.copilot-deliver.json` 的 CODEOWNERS 评审。
+- **Windows。** 只在 macOS arm64 上跑过。`scripts/*.mjs` 里的辅助脚本不用 shell 字符串、不依赖主机路径，CI 跑在
   `ubuntu-latest` 上，但 Windows 从未测试。
 
 ## 许可证
