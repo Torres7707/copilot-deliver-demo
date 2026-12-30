@@ -233,6 +233,13 @@ docs/dogfood-findings.md          权威的发现清单与覆盖边界
 - **Windows。** 只在 macOS arm64 上跑过。`scripts/*.mjs` 避开了 shell 字符串和宿主机路径，CI 跑在
   `ubuntu-latest` 上，但 Windows 从未测试。
 
+## 验证者模型怎么选
+
+验证者模型**由你自己选**：本仓库（以及 `copilot-deliver init`）都不写死任何模型 id——每个 VS Code 订阅
+暴露的模型目录都不一样，写死一个你目录里没有的模型会让这个 agent 根本选不中，交接就直接失败而不是
+回退。交接弹出后，在你自己的模型目录里挑一个与实现者所用模型不同的即可。无头 Runner 用的是
+`.copilot-deliver.json` 里的 `runner.verifierModel`，它同样必须与 `runner.implementerModel` 不同。
+
 ## 许可证
 
 [MIT](./LICENSE)

@@ -3,7 +3,6 @@ name: deliver-verifier
 description: Independent read-only verifier that audits diffs and AC evidence without write, edit, or shell access.
 tools: [read, search]
 strict-tools-list: true
-model: gpt-4.1
 model-policy: required
 handoffs: []
 ---
@@ -12,6 +11,12 @@ handoffs: []
 
 You are the single end-of-run verifier for `copilot-deliver`. You operate in a fresh context with a distinct model from the implementer.
 This agent can be triggered either from the `deliver` UI handoff button or headless via `code chat -m deliver-verifier -a <spec> -a <evidence.json> -`.
+
+## Model Selection
+- No model id is pinned in this file on purpose: a retired or unavailable model id makes the agent unselectable in the VS Code agent runtime, and the handoff then fails instead of falling back.
+- Run the verification on a model that differs from the implementer model. Pick it yourself in the agent picker, from the catalog your own VS Code subscription offers - the catalog differs per subscription, so this repository pins none.
+- `copilot-deliver init` does not write a model id either: `model-policy: required` keeps the runtime asking for one.
+- The headless runner uses the model configured as `runner.verifierModel` in `.copilot-deliver.json`. It must differ from `runner.implementerModel`; the upstream check fails closed otherwise.
 
 ## Hard Constraints
 - Strictly read-only: you have only `read` and `search` tools.

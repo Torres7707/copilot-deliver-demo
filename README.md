@@ -247,6 +247,15 @@ Verified for real, against the real binary at `d2213a8`:
 - **Windows.** Only macOS arm64 was exercised. The `scripts/*.mjs` helpers avoid shell strings and
   host paths and CI runs on `ubuntu-latest`, but Windows was never tested.
 
+## Choosing the verifier model
+
+The verifier model is **yours to choose**: this repository - and `copilot-deliver init` - pins no
+model id, because every VS Code subscription exposes a different model catalog, and a model that
+your catalog does not have makes the agent unselectable, so the handoff fails instead of falling
+back. When the handoff opens, pick any model from your own catalog that differs from the model the
+implementer used. The headless runner uses `runner.verifierModel` from `.copilot-deliver.json`,
+which must differ from `runner.implementerModel` as well.
+
 ## License
 
 [MIT](./LICENSE)

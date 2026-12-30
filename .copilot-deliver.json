@@ -34,7 +34,7 @@
     "branchPrefix": "deliver/",
     "maxRepairRounds": 3,
     "implementerModel": "claude-sonnet-4",
-    "verifierModel": "gpt-4.1",
+    "verifierModel": "Hy4.1 flash Free",
     "issueLabel": "ready-for-ai",
     "pollIntervalSeconds": 60,
     "runtime": "local",

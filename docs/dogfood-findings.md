@@ -172,6 +172,29 @@ or `playwright.config.ts` fails the gate.
 **Suggested upstream fix:** document that protected-path enforcement must be paired with branch
 protection, or add a reviewed-waiver mechanism for governance commits.
 
+## F13 — MAJOR: a hardcoded verifier model id makes the GUI handoff fail on catalogs that do not have it
+
+**Severity: major (blocks Stage 3 in the real GUI).**
+
+`copilot-deliver init` scaffolds `.github/agents/deliver-verifier.agent.md` with `model: gpt-4.1`. The
+model catalog of a VS Code subscription is not the same everywhere: on a catalog that does not contain
+`gpt-4.1`, the agent cannot be selected, so `request_agent_handoff` (VS Code 1.151+) fails instead of
+falling back to the handoff button or the agent picker. The same id is also copied into
+`runner.verifierModel` in `.copilot-deliver.json`, so the headless runner asks for a model the user does
+not have either.
+
+**Workaround in this repo:** the verifier agent pins **no** model id. `model-policy: required` and the
+read-only `tools: [read, search]` list stay, so the runtime still asks for a model, and the user picks one
+from their own catalog that differs from the implementer model. `runner.verifierModel` is set to a model
+that exists in the owner's catalog (`Hy4.1 flash Free`); it must differ from
+`runner.implementerModel` (`claude-sonnet-4`), which the upstream check enforces fail-closed. If your own
+catalog uses a different name, change the value in `.copilot-deliver.json` accordingly - nothing else in
+the repository hardcodes a model.
+
+**Suggested upstream fix:** `init` should scaffold the verifier agent without a model id. Upstream PR #4
+(v0.1.2) removes the pinned id for exactly this reason - a retired id makes the agent unselectable in newer
+runtimes - and moves the distinct-model guarantee to `runner.verifierModel` plus the agent instructions.
+
 ## F10 — Tooling friction encountered while integrating (not copilot-deliver bugs)
 
 - `pnpm run preview -- --host 127.0.0.1` silently drops the flags (pnpm passes them as positional args to
