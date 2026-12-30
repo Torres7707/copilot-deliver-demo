@@ -20,7 +20,10 @@ export default defineConfig({
     trace: 'off',
   },
   webServer: {
-    command: 'pnpm run preview -- --host 127.0.0.1 --port 4173 --strictPort',
+    // Invoke vite directly: `pnpm run preview -- --host ...` passes the flags as
+    // positional args to vite (it binds [::1] only), so the webServer never
+    // becomes reachable at the IPv4 baseURL.
+    command: 'npx vite preview --host 127.0.0.1 --port 4173 --strictPort',
     url: 'http://127.0.0.1:4173',
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
