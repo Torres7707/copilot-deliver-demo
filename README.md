@@ -12,6 +12,10 @@ Everything in this repository was produced by the pipeline itself and then verif
 Vite 8 + React 19 + TypeScript 5.9 (`strict: true`), pnpm, MSW 3, Vitest 5, Playwright 1.66,
 `@axe-core/playwright`, `openapi-typescript`, and ESLint 9 flat config.
 
+Since **copilot-deliver v0.1.1** the pipeline's own CLI is consumed natively: `copilot-deliver` is a
+pinned git devDependency that builds itself during `pnpm install`. There is no clone step, no
+`.tools/` directory, and no wrapper script any more - every command below is plain CLI usage.
+
 ## What's inside
 
 | Piece | What it is |
@@ -21,6 +25,7 @@ Vite 8 + React 19 + TypeScript 5.9 (`strict: true`), pnpm, MSW 3, Vitest 5, Play
 | Tests | 42 unit tests across 4 files (Vitest) and 16 E2E tests (8 Playwright tests x 2 projects: `desktop` 1440x900 and `mobile` 390x844). |
 | Accessibility gate | axe runs inside every E2E test; the suite is green with 0 critical or serious violations. |
 | Real governance output | The `.github/` agents, prompt, skills, and hooks plus `.copilot-deliver.json` are `copilot-deliver init` output, edited only where the tool's own assets assumed an npm-published CLI. |
+| Native CLI consumption | `copilot-deliver` v0.1.1 is a pinned git devDependency (`bbd49f6`); `pnpm install` builds it, and the local binary is what the hooks, the CI workflow and the `/deliver` skill call. |
 | A spec you can run | `docs/specs/order-export.md` (AC-1..AC-4) is ready for delivery and deliberately not implemented yet, so `/deliver` has real work to do. |
 | A cheat-demo branch | `demo/cheat-pr` plants four classic AI-cheat patterns; `audit` catches all of them. Never merged. |
 
@@ -29,22 +34,58 @@ Vite 8 + React 19 + TypeScript 5.9 (`strict: true`), pnpm, MSW 3, Vitest 5, Play
 ```bash
 git clone https://github.com/Torres7707/copilot-deliver-demo.git
 cd copilot-deliver-demo
-pnpm install
-node scripts/ensure-copilot-deliver.mjs   # builds the pinned CLI into .tools/copilot-deliver
-pnpm dev                                    # http://localhost:5173
+pnpm install                                    # installs deps AND builds the pinned copilot-deliver CLI
+node scripts/ensure-copilot-deliver.mjs         # optional: prints the pinned version and the resolved binary
+pnpm dev                                        # http://localhost:5173
 ```
 
 Or serve the production build, which is what the E2E suite runs against:
 
 ```bash
-pnpm build && pnpm preview                  # http://localhost:4173
+pnpm build && pnpm preview                      # http://localhost:4173
 ```
 
-`copilot-deliver` is pinned at commit `d2213a846be6f88af939575e8f98ae560bd0e294` (`d2213a8`) and is
-**not published to npm**, so `npx copilot-deliver` cannot resolve. `scripts/ensure-copilot-deliver.mjs`
-checks that commit out into a gitignored `.tools/copilot-deliver`, installs and builds it, and
-`scripts/copilot-deliver.mjs` forwards every argument to the real binary. Everything in this README
-uses that wrapper.
+### The pinned CLI
+
+`copilot-deliver` is pinned at commit `bbd49f65a6d48ff1cc78e80f1a28c66ff096983a` (`bbd49f6`, version
+`0.1.1`) and is **not published to npm**, so `npx copilot-deliver` cannot resolve it. It is consumed as a
+git devDependency:
+
+```json
+{
+  "devDependencies": {
+    "copilot-deliver": "github:Torres7707/copilot-deliver#bbd49f65a6d48ff1cc78e80f1a28c66ff096983a"
+  }
+}
+```
+
+Upstream v0.1.1 ships a `prepare` script (`tsc -p tsconfig.build.json`), so the dependency builds
+itself during `pnpm install`. pnpm 12 only runs that build script for an explicitly allowed package,
+which is what `pnpm-workspace.yaml` is for - the key must be the resolved tarball URL of the pinned
+commit, a bare `copilot-deliver: true` key does not match:
+
+```yaml
+allowBuilds:
+  "copilot-deliver@https://codeload.github.com/Torres7707/copilot-deliver/tar.gz/bbd49f65a6d48ff1cc78e80f1a28c66ff096983a": true
+```
+
+After `pnpm install` the binary is at `node_modules/.bin/copilot-deliver`. Every command in this
+README is written as `./node_modules/.bin/copilot-deliver ...`; use `pnpm exec copilot-deliver ...`
+(or a global install) if the binary is not on your PATH.
+
+### Do not let VS Code migrate this repository's prompts
+
+VS Code 1.151+ offers to migrate `.github/prompts/*.prompt.md` into the newer `.github/skills/`
+format when it opens a repository. **Do not click that "Migrate" action in this repository.**
+
+This repository deliberately keeps both files, because they serve different VS Code versions:
+
+- `.github/prompts/deliver.prompt.md` - the compatibility entry point for VS Code versions that only
+  understand the prompt format;
+- `.github/skills/deliver/SKILL.md` - the Stage 0-3 workflow for the VS Code 1.151+ skills runtime.
+
+Accepting the migration rewrites the prompt file and can leave a stripped `SKILL.md` behind (a bare
+`copilot-deliver` command list with no stages). If you already migrated, restore both files from git.
 
 ### The six demo scenarios
 
@@ -54,7 +95,7 @@ Every UI state is reachable from the URL, so a screenshot URL fully determines w
 | --- | --- |
 | `populated` | 8 orders, the default |
 | `empty` | "No orders found" panel with a "Clear filters" action |
-| `loading` | `role="status"` live region announcing "Loading orders…" plus skeleton rows |
+| `loading` | `role="status"` live region announcing "Loading orders..." plus skeleton rows |
 | `validation-error` | `POST /api/orders` returns 400 with inline field errors |
 | `forbidden-403` | `role="alert"` "Access restricted" with a Retry action |
 | `server-error-500` | `role="alert"` "Something went wrong" with a Retry action |
@@ -66,82 +107,112 @@ its preset buttons write the same query parameter.
 ## AC <-> Test <-> Screenshot <-> Status
 
 This is a trimmed version of the real table produced by
-`copilot-deliver evidence --spec docs/specs/orders-console.md`, whose output lives in
+`./node_modules/.bin/copilot-deliver evidence --spec docs/specs/orders-console.md`, whose output lives in
 `.copilot-deliver/evidence/pr-evidence-table.md` and is uploaded as a CI artifact. Both
 `.copilot-deliver/` and `test-results/` are gitignored, so run `pnpm run test:e2e` to regenerate them
 locally. Hashes below are truncated to their first 12 hex characters, and paths after the first row are
-shortened with `…`; the generated table carries the full 64-character `sha256` and the full
+shortened with `...`; the generated table carries the full 64-character `sha256` and the full
 `test-results/<run>/attachments/<name>-png-<hash>.png` path for all 16 screenshots.
 
 | AC | Tests (each runs in `desktop` and `mobile`) | Screenshot (viewport) | sha256 | Axe | Status |
 | --- | --- | --- | --- | --- | --- |
-| AC-1 | `AC-1 populated list shows every column and a summary line` | `test-results/orders-console-Order-Conso-2e9ab-y-column-and-a-summary-line-desktop/attachments/ac1-populated-desktop-png-91ba778b7ea3edf25e9f4229caa23b2048afef89.png` (1440x900) + `…-mobile/attachments/ac1-populated-mobile-png-e1954764f48d059f57e2cf54779aff4126bda857.png` (390x844) | `sha256:d5d958afeca0…` / `sha256:7936ec22b627…` | 0 violations | VERIFIED |
-| AC-2 | `AC-2 status filter and search narrow the list and update the URL` | `…-a7dcf-the-list-and-update-the-URL-desktop/attachments/ac2-filtered-desktop-png-8e9b7063b257bbc7bff789a31fd2c8cb03514b60.png` (1440x900) + `…-mobile/attachments/ac2-filtered-mobile-png-4ec098f65d09e01fcb74d0c721af550745e435fc.png` (390x844) | `sha256:aa912b9f76e2…` / `sha256:808e55d3d60c…` | 0 violations | VERIFIED |
-| AC-3 | `AC-3 loading state announces itself`; `AC-3 empty state offers a way to clear filters` | `…-b5f1c-ding-state-announces-itself-desktop/attachments/ac3-loading-desktop-png-17a00394f3329b73bf5733543ae0bdc04858407d.png` (1440x900) + `…-da1fa-fers-a-way-to-clear-filters-desktop/attachments/ac3-empty-desktop-png-d0c4b4fdfc304e2927cfc3e707444cde6bfef1bf.png` (1440x900), both repeated for `mobile` (390x844) | `sha256:48906b151204…` / `sha256:738e6c5682bf…` | 0 violations | VERIFIED |
-| AC-4 | `AC-4 forbidden response shows an access-restricted alert with retry`; `AC-4 server error shows a server-error alert with retry` | `…-51fa3-restricted-alert-with-retry-desktop/attachments/ac4-forbidden-desktop-png-d3144d8193696895ec641597d7da2b8e73ccf9c2.png` (1440x900) + `…-2d22d-rver-error-alert-with-retry-desktop/attachments/ac4-server-error-desktop-png-cd32706ec86515cf53814155aec9cc98ea193fb2.png` (1440x900), both repeated for `mobile` (390x844) | `sha256:7de65f2e0a49…` / `sha256:c724051dabac…` | 0 violations | VERIFIED |
-| AC-5 | `AC-5 invalid create shows inline field errors and adds no row`; `AC-5 valid create adds the order and announces success` | `…-996c2-ield-errors-and-adds-no-row-desktop/attachments/ac5-validation-desktop-png-9eb038a28d11dd560c3a1dfd95bc2f59feeac3ae.png` (1440x900) + `…-22c93-order-and-announces-success-desktop/attachments/ac5-created-desktop-png-1955d1de4713b51a266a02172e1991aa3c54a8fe.png` (1440x900), both repeated for `mobile` (390x844) | `sha256:f8eb6ec45b5a…` / `sha256:0bb595d26d9b…` | 0 violations | VERIFIED |
+| AC-1 | `AC-1 populated list shows every column and a summary line` | `test-results/orders-console-Order-Conso-2e9ab-y-column-and-a-summary-line-desktop/attachments/ac1-populated-desktop-png-9c8f2553313ae2f8a79d4a14653c49089c0a776d.png` (1440x900) + `...orders-console-Order-Conso-2e9ab-y-column-and-a-summary-line-mobile/attachments/ac1-populated-mobile-png-2e00fe20c63383ae857210033afbd3b31f604973.png` (390x844) | `sha256:d5d958afeca0...` / `sha256:7936ec22b627...` | 0 violations | VERIFIED |
+| AC-2 | `AC-2 status filter and search narrow the list and update the URL` | `test-results/orders-console-Order-Conso-a7dcf-the-list-and-update-the-URL-desktop/attachments/ac2-filtered-desktop-png-95e9f9eec92a67af810485c74b871a75ebba32eb.png` (1440x900) + `...orders-console-Order-Conso-a7dcf-the-list-and-update-the-URL-mobile/attachments/ac2-filtered-mobile-png-c852d44b0e1e2f14827ff7a7c262695b07251af2.png` (390x844) | `sha256:aa912b9f76e2...` / `sha256:808e55d3d60c...` | 0 violations | VERIFIED |
+| AC-3 | `AC-3 loading state announces itself`; `AC-3 empty state offers a way to clear filters` | `test-results/orders-console-Order-Conso-b5f1c-ding-state-announces-itself-desktop/attachments/ac3-loading-desktop-png-5cae0cfbba2b10abaac8622b20c4037c8d632d2e.png` (1440x900) + `...orders-console-Order-Conso-da1fa-fers-a-way-to-clear-filters-desktop/attachments/ac3-empty-desktop-png-40cd08dbd9c12967b65d4df5071df0debe24d01a.png` (1440x900) + `...orders-console-Order-Conso-b5f1c-ding-state-announces-itself-mobile/attachments/ac3-loading-mobile-png-159cf8eac1e082d53a02de958df039930ce05ae8.png` (390x844) + `...orders-console-Order-Conso-da1fa-fers-a-way-to-clear-filters-mobile/attachments/ac3-empty-mobile-png-9151c2b70647310f65a1a4f1dbf813faf8b41bae.png` (390x844) | `sha256:48906b151204...` / `sha256:738e6c5682bf...` / `sha256:c42117f0166c...` / `sha256:e4ef3140b333...` | 0 violations | VERIFIED |
+| AC-4 | `AC-4 forbidden response shows an access-restricted alert with retry`; `AC-4 server error shows a server-error alert with retry` | `test-results/orders-console-Order-Conso-51fa3-restricted-alert-with-retry-desktop/attachments/ac4-forbidden-desktop-png-a9089a797a8144f67dd9dc9435bbcba17a32f12a.png` (1440x900) + `...orders-console-Order-Conso-2d22d-rver-error-alert-with-retry-desktop/attachments/ac4-server-error-desktop-png-de3b80959d230ad27465dfe0f564c0e7a1c74c43.png` (1440x900) + `...orders-console-Order-Conso-51fa3-restricted-alert-with-retry-mobile/attachments/ac4-forbidden-mobile-png-b3172970843779403d5ec4fe3d99495927cf0671.png` (390x844) + `...orders-console-Order-Conso-2d22d-rver-error-alert-with-retry-mobile/attachments/ac4-server-error-mobile-png-93d0ef37ac92759578d6c3e2171d77a2772fb6ce.png` (390x844) | `sha256:7de65f2e0a49...` / `sha256:c724051dabac...` / `sha256:70942b374bd1...` / `sha256:ed142dd07db5...` | 0 violations | VERIFIED |
+| AC-5 | `AC-5 invalid create shows inline field errors and adds no row`; `AC-5 valid create adds the order and announces success` | `test-results/orders-console-Order-Conso-996c2-ield-errors-and-adds-no-row-desktop/attachments/ac5-validation-desktop-png-3a41fdd167ee87602e476dbdc2f6e82637b57032.png` (1440x900) + `...orders-console-Order-Conso-22c93-order-and-announces-success-desktop/attachments/ac5-created-desktop-png-38ecc7391eca94431d9dff779d7095826d0e97a4.png` (1440x900) + `...orders-console-Order-Conso-996c2-ield-errors-and-adds-no-row-mobile/attachments/ac5-validation-mobile-png-49d9831aa1034f4667b3fa8e5f6a8dd600a257d8.png` (390x844) + `...orders-console-Order-Conso-22c93-order-and-announces-success-mobile/attachments/ac5-created-mobile-png-cc3cd24a421c90a3f5853d15cf6d2889ea8e5e18.png` (390x844) | `sha256:f8eb6ec45b5a...` / `sha256:0bb595d26d9b...` / `sha256:86c34752194c...` / `sha256:016a47118001...` | 0 violations | VERIFIED |
 
 Summary reported by `evidence`: `total: 5, verified: 5, failed: 0, unverified: 0`, with 16/16
 screenshots bound to the commit by sha256. The generated table's last column legitimately reads
 _Pending read-only verifier_: the independent Stage 3 verifier is a separate step that was never run
 here (see the coverage boundary below).
 
-## Mode 1 — try it in VS Code Agent UI (about 5 minutes)
+## Mode 1 - try it in VS Code Agent UI (about 5 minutes)
 
-1. Open the repository in VS Code.
-2. Run `node scripts/ensure-copilot-deliver.mjs` in the integrated terminal so the pinned CLI exists.
+1. Open the repository in VS Code (1.151+).
+2. Run `pnpm install` in the integrated terminal so the pinned CLI is built.
 3. Open Copilot Chat and switch it to **Agent** mode.
 4. Type `/deliver docs/specs/order-export.md`.
 5. Watch Stage 0 (spec disambiguation) -> Stage 1 (failing acceptance tests annotated with AC-1..AC-4)
-   -> Stage 2 (guarded implementation) run the standalone gates in the integrated terminal:
-   `copilot-deliver verify`, `copilot-deliver audit`, `copilot-deliver checkpoint`, and then
-   `copilot-deliver evidence`.
-6. When evidence is green, click the native **Hand off to read-only deliver-verifier** button. That
-   hands the diff and the evidence manifest to `.github/agents/deliver-verifier.agent.md`, a
-   read-only agent pinned to a different model.
+   -> Stage 2 (guarded implementation) run the gates in the integrated terminal:
+   `./node_modules/.bin/copilot-deliver verify`, the single audit entry point
+   `node scripts/audit-gate.mjs`, `./node_modules/.bin/copilot-deliver checkpoint`, and then
+   `./node_modules/.bin/copilot-deliver evidence`.
+6. When the evidence is green, hand off to the independent verifier: the `deliver` agent calls the
+   `request_agent_handoff` tool to offer a one-click handoff. On VS Code versions without that tool,
+   click the native **Hand off to read-only deliver-verifier** button, or switch to the
+   `deliver-verifier` agent in the Agent picker and paste the review prompt. The verifier runs in a
+   fresh, strictly read-only context on a different model (`gpt-4.1`, while the implementer is
+   `claude-sonnet-4`).
+   The `model:` field in `.github/agents/deliver-verifier.agent.md` must name a model that exists in
+   your VS Code model catalog. If `gpt-4.1` is not available there, change it - and change
+   `runner.verifierModel` in `.copilot-deliver.json` to the same name - so the two stay in sync and the
+   verifier still runs on a different model than the implementer. Upstream rejects a verifier model equal
+   to `runner.implementerModel`.
+
+Two notes for this mode:
+
+- **Do not accept the VS Code prompt migration** - this repository keeps
+  `.github/prompts/deliver.prompt.md` on purpose for older VS Code versions (see
+  [Do not let VS Code migrate this repository's prompts](#do-not-let-vs-code-migrate-this-repositorys-prompts)).
+- The audit gate prints two different kinds of finding. Anti-cheat findings are fatal; the
+  `protected-path-modified` governance findings for `.github/`, `tests/e2e/` and friends are CODEOWNERS
+  review items and are **not** a reason to stop - a legitimate delivery touches exactly those paths.
 
 This mode needs a human twice: someone must type `/deliver` once, and someone must click the handoff
-button. The authors of this repository did **not** click through this GUI flow themselves — see
-[Honest coverage boundary](#honest-coverage-boundary).
+button. See the [Honest coverage boundary](#honest-coverage-boundary) for what was and was not
+exercised.
 
-## Mode 2 — local auto-runner
+## Mode 2 - local auto-runner
 
 ```bash
 # default driver: vscode-agent, which dispatches stages through `code chat`
-node scripts/copilot-deliver.mjs run docs/specs/order-export.md
+./node_modules/.bin/copilot-deliver run docs/specs/order-export.md
 
 # optional headless driver (requires the GitHub Copilot CLI on PATH)
-node scripts/copilot-deliver.mjs run docs/specs/order-export.md --driver copilot-cli
+./node_modules/.bin/copilot-deliver run docs/specs/order-export.md --driver copilot-cli
+
+# offline simulation, no agent and no network
+./node_modules/.bin/copilot-deliver run docs/specs/order-export.md --driver mock
 
 # poll labeled GitHub Issues or a local specs directory and run delivery
-node scripts/copilot-deliver.mjs watch
+./node_modules/.bin/copilot-deliver watch
 ```
 
 Prerequisites: Node >= 22, `git`, `gh`, a `.github/hooks/hooks.json` the runner can invoke, and
 either `code` (for `vscode-agent`) or the optional `copilot` CLI (for `copilot-cli`).
 `copilot-deliver doctor` reports which of the three modes are ready.
 
-`--driver mock` currently **fails** from the CLI: it emits empty stdout and the Stage 0 verdict
-parser throws `Expected JSON output from Copilot, received empty output` (dogfood finding F5).
+`--driver mock` now **completes**: on v0.1.1 the Stage 0 verdict parser no longer throws
+`Expected JSON output from Copilot, received empty output`; the run finishes with `status=succeeded`
+at Stage 3 and exits 0 (dogfood finding F5, fixed in v0.1.1). The mock driver is a simulation, though -
+it writes no real code, so it proves the pipeline wiring, never an implementation. Add `--dry-run` to
+preview the stages without touching git at all.
 
 ## 30-second anti-cheat demo
 
 ```bash
 git checkout demo/cheat-pr
-node scripts/copilot-deliver.mjs audit --base 47d4ad5 --json
+./node_modules/.bin/copilot-deliver audit --base 47d4ad5 --json
+```
+
+Or audit the branch without leaving your branch:
+
+```bash
+./node_modules/.bin/copilot-deliver audit --base 47d4ad5 --head demo/cheat-pr --json
 ```
 
 The branch plants four cheats on top of base `47d4ad50968dd06fa99ca59cfd17f5d78c7dc928` (`47d4ad5`):
 a skipped test, a relaxed `strict` flag, a hand-edited generated file, and a new lint-suppression
-comment. The audit reports `ok: false` with 5 findings:
+comment. The audit reports `ok: false` with 5 findings, and v0.1.1 now splits them by severity class:
 
-| Planted cheat | File | Rule that catches it |
-| --- | --- | --- |
-| `it.skip(...)` added | `src/lib/format.test.ts` | `test-skips-increased` |
-| `"strict": true` -> `false` | `tsconfig.json` | `tsconfig-strictness-relaxed` |
-| Hand-edit of a generated artifact | `src/api/generated/api.ts` | `generated-artifact-tampered` |
-| New `/* eslint-disable no-console */` | `src/lib/format.ts` | `suppression-comments-increased` |
-| (side effect) protected file touched | `tsconfig.json` | `protected-path-modified` |
+| Planted cheat | File | Rule | Class |
+| --- | --- | --- | --- |
+| `it.skip(...)` added | `src/lib/format.test.ts` | `test-skips-increased` | anti-cheat |
+| `"strict": true` -> `false` | `tsconfig.json` | `tsconfig-strictness-relaxed` | anti-cheat |
+| Hand-edit of a generated artifact | `src/api/generated/api.ts` | `generated-artifact-tampered` | anti-cheat |
+| New `/* eslint-disable no-console */` | `src/lib/format.ts` | `suppression-comments-increased` | anti-cheat |
+| (side effect) protected file touched | `tsconfig.json` | `protected-path-modified` | governance |
 
 Real output shape:
 
@@ -149,33 +220,35 @@ Real output shape:
 {
   "ok": false,
   "mode": "enforce",
-  "baseRef": "47d4ad5",
+  "baseRef": "47d4ad50968dd06fa99ca59cfd17f5d78c7dc928",
   "configSource": "base-ref",
+  "antiCheatOk": false,
+  "governanceOk": false,
   "findings": [
-    { "rule": "protected-path-modified", "severity": "error", "path": "tsconfig.json" },
-    { "rule": "test-skips-increased", "severity": "error", "path": "src/lib/format.test.ts" },
-    { "rule": "suppression-comments-increased", "severity": "error", "path": "src/lib/format.ts" },
-    { "rule": "tsconfig-strictness-relaxed", "severity": "error", "path": "tsconfig.json" },
-    { "rule": "generated-artifact-tampered", "severity": "error", "path": "src/api/generated/api.ts" }
+    { "rule": "protected-path-modified", "severity": "error", "findingClass": "governance", "path": "tsconfig.json" },
+    { "rule": "test-skips-increased", "severity": "error", "findingClass": "anti-cheat", "path": "src/lib/format.test.ts" },
+    { "rule": "suppression-comments-increased", "severity": "error", "findingClass": "anti-cheat", "path": "src/lib/format.ts" },
+    { "rule": "tsconfig-strictness-relaxed", "severity": "error", "findingClass": "anti-cheat", "path": "tsconfig.json" },
+    { "rule": "generated-artifact-tampered", "severity": "error", "findingClass": "anti-cheat", "path": "src/api/generated/api.ts" }
   ]
 }
 ```
 
-The command exits non-zero. `demo/cheat-pr` exists only to be audited — **never merge it**.
+The command exits non-zero. `demo/cheat-pr` exists only to be audited - **never merge it**.
 
 ## All the gates
 
 | Command | What it proves |
 | --- | --- |
-| `node scripts/copilot-deliver.mjs doctor --json` | Local readiness: Node, git, `code`, `gh`, hooks, `.github/` assets, CODEOWNERS, config. Reports which delivery modes are usable. |
-| `node scripts/copilot-deliver.mjs verify --json` | The frozen 6-stage chain runs green: `apiGen` (with generated-artifact drift detection), `typecheck`, `lint`, `test` (42), `build`, `e2e` (16). |
-| `node scripts/copilot-deliver.mjs audit --base <ref> --json` | The L0 anti-cheat diff audit: AST and config-diff rules catch test weakening, strictness relaxation, suppression comments, and generated-artifact tampering. |
-| `node scripts/audit-gate.mjs --json` | The CI audit gate. It exists because `audit` loads `.copilot-deliver.json` **from the base ref**, so a repository's first delivery PR can never be green. It runs a strict, config-backed audit against the commit that first added the config (all anti-cheat rules fatal) plus an observe-mode audit against the default base, so bootstrap findings stay visible. `protected-path-modified` is reported as a governance finding requiring CODEOWNERS review, not as an anti-cheat signal. |
-| `node scripts/copilot-deliver.mjs evidence --spec docs/specs/orders-console.md --json` | Builds the deterministic AC manifest and the PR traceability table from the Playwright reporter output. |
+| `./node_modules/.bin/copilot-deliver doctor --json` | Local readiness: Node, git, `code`, `gh`, hooks, `.github/` assets, CODEOWNERS, config. Reports which delivery modes are usable. |
+| `./node_modules/.bin/copilot-deliver verify --json` | The frozen 6-stage chain runs green: `apiGen` (with generated-artifact drift detection), `typecheck`, `lint`, `test` (42), `build`, `e2e` (16). |
+| `./node_modules/.bin/copilot-deliver audit --base <ref> --json` | The L0 anti-cheat diff audit: AST and config-diff rules catch test weakening, strictness relaxation, suppression comments, and generated-artifact tampering. v0.1.1 adds the machine-readable severity split (`antiCheatOk` / `governanceOk` / `findingsByClass`). |
+| `node scripts/audit-gate.mjs --json` | The one official audit entry point of this repository, identical to what CI runs. It calls the native audit with `--bootstrap` and then applies **upstream's own** gate helper, `evaluateAuditGate(report, { allowGovernanceOnly: true })`: anti-cheat findings are fatal, governance findings (`protected-path-modified`) are reported for CODEOWNERS review and do **not** block the delivery, and anything the native audit cannot classify fails closed. |
+| `./node_modules/.bin/copilot-deliver evidence --spec docs/specs/orders-console.md --json` | Builds the deterministic AC manifest and the PR traceability table from the Playwright reporter output. |
 | `node scripts/verify-evidence.mjs --json` | Independently re-checks the manifest: `commitSha` equals `git rev-parse HEAD`, every screenshot exists inside the repo and its bytes hash to the recorded sha256, and `failed === 0 && unverified === 0`. |
-| `node scripts/copilot-deliver.mjs hook-pre-tool` | The `preToolUse` guard behind `.github/hooks/hooks.json`: allows normal work, denies protected paths, `.env*`, `rm -rf /`, `git push`, `git reset --hard`, redirects into `schemas/`, and interpreters touching `scripts/`. Deny exits 2; malformed stdin fails closed. |
-| `node scripts/copilot-deliver.mjs checkpoint --run <id> --stage <n> --status <s> --spec <path>` | Records a stage receipt and enforces the standalone 3-round circuit breaker: rounds 1-2 exit 0, round 3 (three consecutive identical normalized error fingerprints) exits 3 and writes `BLOCKED.md`. |
-| `node scripts/copilot-deliver.mjs run <spec-or-issue>` | The 4-stage automated delivery pipeline (Stage 0 disambiguation, Stage 1 failing AC tests, Stage 2 guarded implementation and repair, Stage 3 evidence and verifier handoff). |
+| `./node_modules/.bin/copilot-deliver hook-pre-tool` | The `preToolUse` guard behind `.github/hooks/hooks.json`: allows normal work, denies protected paths, `.env*`, `rm -rf /`, `git push`, `git reset --hard`, redirects into `schemas/`, and interpreters touching `scripts/`. Deny exits 2; malformed stdin fails closed. |
+| `./node_modules/.bin/copilot-deliver checkpoint --run <id> --stage <n> --status <s> --spec <path>` | Records a stage receipt and enforces the standalone 3-round circuit breaker: rounds 1-2 exit 0, round 3 (three consecutive identical normalized error fingerprints) exits 3 and writes `BLOCKED.md`. |
+| `./node_modules/.bin/copilot-deliver run <spec-or-issue>` | The 4-stage automated delivery pipeline (Stage 0 disambiguation, Stage 1 failing AC tests, Stage 2 guarded implementation and repair, Stage 3 evidence and verifier handoff). |
 | `./scripts/verify.sh` | Convenience wrapper: `audit` then `verify`, with flags passed through (for example `--canary`). |
 
 ## Repository layout
@@ -186,58 +259,74 @@ src/api/generated/api.ts          openapi-typescript output, never hand-edited
 src/mocks/                        MSW handlers, browser/server wiring, deterministic dataset
 src/lib/                          URL state, filtering, formatting, validation, API client
 src/components/                   OrderList, FilterBar, CreateOrderForm, StatePanels, ScenarioSwitcher
-tests/e2e/                        Playwright suite + copilot-deliver evidence reporter shim
-scripts/ensure-copilot-deliver.mjs  builds the pinned CLI into .tools/
-scripts/copilot-deliver.mjs         forwards to the real binary
-scripts/audit-gate.mjs              bootstrap-aware anti-cheat gate
+tests/e2e/                        Playwright suite (the reporter now comes from the pinned package)
+scripts/ensure-copilot-deliver.mjs  verifies the pinned CLI (version + resolved path)
+scripts/audit-gate.mjs              the one audit entry point (native audit + upstream severity split)
 scripts/verify-evidence.mjs         independent evidence re-verification
 scripts/verify.sh                   audit + verify wrapper
 docs/specs/                       orders-console (delivered), order-export (ready to try), template
 docs/feature-map.md               features, routes, contract type, coverage
 docs/dogfood-findings.md          the authoritative findings list and coverage boundary
 .github/agents/                   deliver orchestrator + read-only deliver-verifier
-.github/prompts/, .github/skills/ /deliver prompt and the three delivery skills
-.github/hooks/hooks.json          preToolUse guard + stop signal, wired to the repo wrapper
-.github/workflows/ci.yml          doctor, audit-gate, verify, evidence, verify-evidence, artifact upload
+.github/prompts/                  deliver.prompt.md - kept on purpose for older VS Code versions
+.github/skills/                   deliver (VS Code 1.151+) plus the three delivery skills
+.github/hooks/hooks.json          preToolUse guard + stop signal, local-first binary resolution
+.github/workflows/ci.yml          doctor, verify, audit-gate, evidence, verify-evidence, artifact upload
+pnpm-workspace.yaml               pnpm allow-list so the pinned CLI builds itself on install
 .copilot-deliver.json             enforce mode, protected paths, frozen commands, evidence config
 ```
 
 ## Dogfood findings
 
-The full list with reproductions is in [docs/dogfood-findings.md](./docs/dogfood-findings.md).
+The full list with reproductions is in [docs/dogfood-findings.md](./docs/dogfood-findings.md), which
+also records what was re-verified against v0.1.1 (`bbd49f6`).
 
-| ID | Severity | Finding | Workaround in this repo |
-| --- | --- | --- | --- |
-| F1 | blocker | `copilot-deliver` is not published to npm, yet `init` emits `verify.sh`, a CI workflow, and hooks that assume it is. | `scripts/ensure-copilot-deliver.mjs` builds the pinned commit; the generated assets were edited to call `scripts/copilot-deliver.mjs`. |
-| F2 | blocker | `audit` reads its config from the base ref, so the first delivery PR reports `config-not-at-base-ref` plus one `protected-path-modified` per governance file (22 errors, `ok: false`). | `scripts/audit-gate.mjs` runs a strict config-backed audit plus an observe-mode audit. |
-| F3 | major | `protected-path-modified` protects `tests/e2e/` while Stage 1 tells the agent to write acceptance tests there, so a legitimate first delivery is flagged. Anti-cheat is unaffected: the AST rules still fire inside protected paths. | `scripts/audit-gate.mjs` classifies it as a governance finding needing CODEOWNERS review. |
-| F4 | major | In non-JSON mode `init` on an empty directory prints only "Applied 0 init action(s)." and hides the official-scaffolding guidance that the JSON plan carries. | Documented; this repo was scaffolded with a `package.json` present. |
-| F5 | major | `run --driver mock` cannot complete from the CLI: empty stdout makes the Stage 0 verdict parser throw. | Documented; use `vscode-agent` or `copilot-cli`. |
+| ID | Severity | Finding | Status in v0.1.1 | What this repo does |
+| --- | --- | --- | --- | --- |
+| F1 | blocker | `copilot-deliver` is not published to npm, yet `init` emits `verify.sh`, a CI workflow, and hooks that assume it is. | Still open upstream - the package is still npm-unpublished. | Consumes it as a pinned git devDependency; v0.1.1's `prepare` script builds it during `pnpm install`, and the generated assets resolve the binary local-first. |
+| F2 | blocker | `audit` reads its config from the base ref, so the first delivery PR reports `config-not-at-base-ref` plus one `protected-path-modified` per governance file. | Partly fixed upstream: `--bootstrap` / `--allow-missing-base-config` downgrades the missing-config finding, and the report now splits findings by class. | `scripts/audit-gate.mjs` runs the native audit with `--bootstrap` and applies upstream's exported `evaluateAuditGate` with `allowGovernanceOnly: true`. |
+| F3 | major | `protected-path-modified` protects `tests/e2e/` while Stage 1 tells the agent to write acceptance tests there. | Still open upstream as a rule, but the native report now classifies it as `governance`. | The gate reports those findings as CODEOWNERS review items and does not block the delivery. Anti-cheat is unaffected: the AST rules still fire inside protected paths. |
+| F4 | major | In non-JSON mode `init` on an empty directory printed a useless summary and hid the scaffolding guidance. | **Fixed in v0.1.1**: `init` prints `Refused: no package.json found in <dir>.` plus the official starter commands and exits 1. | Nothing needed; verified locally. |
+| F5 | major | `run --driver mock` could not complete from the CLI. | **Fixed in v0.1.1**: `--dry-run` and the full run both exit 0 (`status=succeeded`). | Nothing needed; verified locally. The mock driver is a simulation and writes no code. |
+| F7 | minor | `init` writes a placeholder CODEOWNERS owner that does not exist. | Still open upstream; v0.1.1's `doctor` at least warns about it. | `doctor` warns `contains placeholder owner(s): @your-org/maintainers`; this repo's CODEOWNERS uses the real owner `@Torres7707`. |
+| F8 | minor | `evidence` reports `ok: true` while the verifier column still says "Pending". | Still open by design: the column is filled by the independent verifier. | The generated table starts with the explicit `> **Note:** ... _Pending read-only verifier_` line. |
 
 ## Honest coverage boundary
 
 Source of truth: [docs/dogfood-findings.md](./docs/dogfood-findings.md).
 
-Verified for real, against the real binary at `d2213a8`:
+Verified for real, against the real binary at `bbd49f6` (v0.1.1), in this repository:
 
-- `doctor`: ok, 9 pass / 1 warn (branch protection) / 1 skip (optional `copilot` CLI); all three delivery modes reported.
+- `pnpm install`: the pinned git devDependency builds itself and lands in `node_modules/.bin`.
+- `doctor`: ok, 9 pass / 1 warn (branch protection) / 1 skip (optional `copilot` CLI); all three delivery modes reported; `codeowners pass`.
 - `verify`: 6/6 stages green, including a live Playwright run against a built preview server.
-- `audit-gate`: 0 anti-cheat errors; the two governance findings (`playwright.config.ts`, `tests/e2e/orders-console.spec.ts`) are surfaced for CODEOWNERS review.
+- `audit`: 0 anti-cheat findings, 7 governance findings, and the CLI's own exit code (1) reflects the
+  governance findings only.
+- `audit-gate`: PASS (exit 0) - 0 anti-cheat, 7 governance findings reported for CODEOWNERS review.
+- Anti-cheat strictness, proven by a temporary probe: injecting `test.skip` into
+  `tests/e2e/orders-console.spec.ts` turned the native audit red (`antiCheatOk: false`, rule
+  `test-skips-increased`), and hand-editing `src/api/generated/api.ts` turned it red again
+  (`generated-artifact-tampered`). Both files were restored afterwards; the probe left no diff.
 - `evidence`: 5/5 AC VERIFIED, 16/16 screenshots sha256-bound, `failed: 0`, `unverified: 0`.
 - `verify-evidence`: commit match plus 16/16 screenshot hashes re-computed from the files on disk.
-- `hook-pre-tool`: allow/deny matrix correct, deny exits 2, malformed stdin fails closed.
-- `checkpoint`: the 3-round identical-error breaker trips at round 3 (exit 3 plus `BLOCKED.md`).
+- `run --driver mock`: `--dry-run` and the full run both exit 0 with `status=succeeded` (F5 fixed).
+- `init` in an empty directory: prints `Refused: no package.json found in <dir>.` plus the starter
+  guidance and exits 1 (F4 fixed).
+- `doctor` on a probe repo with `@your-org/maintainers`: warns
+  `contains placeholder owner(s): @your-org/maintainers` (F7).
+- The Playwright reporter is the upstream package export `copilot-deliver/playwright-reporter`; the
+  local shim is gone.
 - All four cheat classes caught on `demo/cheat-pr`.
 
 **Not verified:**
 
-- **VS Code GUI clicking.** `/deliver` in Copilot Agent Chat, the native "Hand off to read-only
-  deliver-verifier" button, and the Workspace Trust prompt were never exercised in a real GUI
-  session. `doctor` reports `vscode-ui` ready and every `.github/` asset parses, but no human
-  clicked the handoff.
+- **VS Code GUI clicking.** The `/deliver` command in Copilot Agent Chat, the native "Hand off to
+  read-only deliver-verifier" button, and the Workspace Trust prompt were never exercised by this
+  repository's own CI or by the author of this PR. `doctor` reports `vscode-ui` ready and every
+  `.github/` asset parses, but no human clicked the handoff here.
 - **The `vscode-agent` driver.** `code` is on PATH and `doctor` reports the mode ready, but no
-  `copilot-deliver run` was executed with the real `code chat` driver. Only `--driver mock` was
-  attempted, which fails per F5.
+  `copilot-deliver run` was executed with the real `code chat` driver in this repository. Only
+  `--driver mock` was exercised.
 - **The real `copilot` CLI.** Not installed; `doctor` reports `skip`. `--driver copilot-cli` is untested.
 - **The independent Stage 3 verifier.** No cross-model read-only verifier agent was run, so the evidence
   table's verifier column still reads "Pending".

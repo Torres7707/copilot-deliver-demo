@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Verification gate wrapper for copilot-deliver.
+# Verification gate wrapper for copilot-deliver v0.1.1.
 #
-# copilot-deliver is NOT published to npm, so `npx copilot-deliver` cannot resolve it. This repo
-# builds the CLI from a pinned commit (d2213a8) into a gitignored `.tools/copilot-deliver` via
-# scripts/ensure-copilot-deliver.mjs, and scripts/copilot-deliver.mjs forwards to that real binary.
+# The CLI is a pinned git devDependency (github:Torres7707/copilot-deliver#bbd49f65a6d48ff1cc78e80f1a28c66ff096983a).
+# Upstream v0.1.1 ships a prepare script, so the dependency builds ITSELF during `pnpm install`
+# and there is no .tools clone+build step any more. The local binary is resolved first, exactly
+# like upstream v0.1.1 generates it.
 #
 # Pass optional flags through to verify, for example:
 #   ./scripts/verify.sh --canary
@@ -13,5 +14,20 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
-node scripts/copilot-deliver.mjs audit
-node scripts/copilot-deliver.mjs verify "$@"
+run_copilot_deliver() {
+  if [ -x "./node_modules/.bin/copilot-deliver" ]; then
+    ./node_modules/.bin/copilot-deliver "$@"
+  elif command -v pnpm >/dev/null 2>&1 && pnpm exec copilot-deliver --version </dev/null >/dev/null 2>&1; then
+    pnpm exec copilot-deliver "$@"
+  elif command -v npx >/dev/null 2>&1 && npx --no-install copilot-deliver --version </dev/null >/dev/null 2>&1; then
+    npx --no-install copilot-deliver "$@"
+  elif command -v copilot-deliver >/dev/null 2>&1; then
+    copilot-deliver "$@"
+  else
+    echo "Error: copilot-deliver executable not found. Install it as a devDependency (npm/pnpm/yarn add -D copilot-deliver or github:Torres7707/copilot-deliver) or globally on PATH." >&2
+    return 127
+  fi
+}
+
+run_copilot_deliver audit
+run_copilot_deliver verify "$@"

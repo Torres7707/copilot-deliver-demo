@@ -34,18 +34,54 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Install Playwright Chromium
         run: pnpm exec playwright install --with-deps chromium
-      - name: Prepare copilot-deliver @ d2213a8
-        run: node scripts/ensure-copilot-deliver.mjs --json
+      - name: Pinned copilot-deliver CLI
+        run: |
+          if [ -x ./node_modules/.bin/copilot-deliver ]; then
+            ./node_modules/.bin/copilot-deliver --version
+          elif command -v pnpm >/dev/null 2>&1 && pnpm exec copilot-deliver --version </dev/null >/dev/null 2>&1; then
+            pnpm exec copilot-deliver --version
+          elif command -v npx >/dev/null 2>&1 && npx --no-install copilot-deliver --version </dev/null >/dev/null 2>&1; then
+            npx --no-install copilot-deliver --version
+          else
+            copilot-deliver --version
+          fi
       - name: Doctor
-        run: node scripts/copilot-deliver.mjs doctor --json
+        run: |
+          if [ -x ./node_modules/.bin/copilot-deliver ]; then
+            ./node_modules/.bin/copilot-deliver doctor --json
+          elif command -v pnpm >/dev/null 2>&1 && pnpm exec copilot-deliver --version </dev/null >/dev/null 2>&1; then
+            pnpm exec copilot-deliver doctor --json
+          elif command -v npx >/dev/null 2>&1 && npx --no-install copilot-deliver --version </dev/null >/dev/null 2>&1; then
+            npx --no-install copilot-deliver doctor --json
+          else
+            copilot-deliver doctor --json
+          fi
       - name: Verify (api:gen drift + typecheck + lint + unit + build + e2e)
-        run: node scripts/copilot-deliver.mjs verify --json
-      - name: Anti-cheat audit
+        run: |
+          if [ -x ./node_modules/.bin/copilot-deliver ]; then
+            ./node_modules/.bin/copilot-deliver verify --json
+          elif command -v pnpm >/dev/null 2>&1 && pnpm exec copilot-deliver --version </dev/null >/dev/null 2>&1; then
+            pnpm exec copilot-deliver verify --json
+          elif command -v npx >/dev/null 2>&1 && npx --no-install copilot-deliver --version </dev/null >/dev/null 2>&1; then
+            npx --no-install copilot-deliver verify --json
+          else
+            copilot-deliver verify --json
+          fi
+      - name: Anti-cheat audit (native v0.1.1 severity split)
         run: node scripts/audit-gate.mjs --json
       - name: Fail if codegen rewrote a committed artifact
         run: git diff --exit-code -- src/api/generated
       - name: Evidence
-        run: node scripts/copilot-deliver.mjs evidence --spec docs/specs/orders-console.md --json
+        run: |
+          if [ -x ./node_modules/.bin/copilot-deliver ]; then
+            ./node_modules/.bin/copilot-deliver evidence --spec docs/specs/orders-console.md --json
+          elif command -v pnpm >/dev/null 2>&1 && pnpm exec copilot-deliver --version </dev/null >/dev/null 2>&1; then
+            pnpm exec copilot-deliver evidence --spec docs/specs/orders-console.md --json
+          elif command -v npx >/dev/null 2>&1 && npx --no-install copilot-deliver --version </dev/null >/dev/null 2>&1; then
+            npx --no-install copilot-deliver evidence --spec docs/specs/orders-console.md --json
+          else
+            copilot-deliver evidence --spec docs/specs/orders-console.md --json
+          fi
       - name: Re-verify evidence integrity
         run: node scripts/verify-evidence.mjs --json
       - name: Upload evidence
