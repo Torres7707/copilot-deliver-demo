@@ -142,13 +142,14 @@ here (see the coverage boundary below).
    `request_agent_handoff` tool to offer a one-click handoff. On VS Code versions without that tool,
    click the native **Hand off to read-only deliver-verifier** button, or switch to the
    `deliver-verifier` agent in the Agent picker and paste the review prompt. The verifier runs in a
-   fresh, strictly read-only context on a different model (`gpt-4.1`, while the implementer is
-   `claude-sonnet-4`).
-   The `model:` field in `.github/agents/deliver-verifier.agent.md` must name a model that exists in
-   your VS Code model catalog. If `gpt-4.1` is not available there, change it - and change
-   `runner.verifierModel` in `.copilot-deliver.json` to the same name - so the two stay in sync and the
-   verifier still runs on a different model than the implementer. Upstream rejects a verifier model equal
-   to `runner.implementerModel`.
+   fresh, strictly read-only context on a different model than the implementer.
+   **No model id is pinned for it**: this repository and `copilot-deliver init` both leave the model to
+   you, because every VS Code subscription ships a different model catalog and a model your catalog does
+   not have makes the agent unselectable, so the handoff fails instead of falling back. When the handoff
+   opens, pick any model from your own catalog that differs from the implementer model - see
+   [Choosing the verifier model](#choosing-the-verifier-model). The headless runner uses
+   `runner.verifierModel` from `.copilot-deliver.json`, which must differ from
+   `runner.implementerModel` as well; upstream rejects a verifier model equal to the implementer model.
 
 Two notes for this mode:
 
