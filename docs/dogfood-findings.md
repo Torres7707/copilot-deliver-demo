@@ -141,6 +141,37 @@ Reproduced and confirmed correct against the real binary:
 | Anti-cheat coverage | all four cheat classes caught: `test-skips-increased`, `tsconfig-strictness-relaxed`, `generated-artifact-tampered`, `suppression-comments-increased` |
 | Playwright reporter | `CopilotDeliverPlaywrightReporter` records `acIds`, `state`, `route`, `viewport`, image and axe attachments for all 16 tests |
 
+## F11 — MAJOR: `audit`'s `ok: false` can be caused by a finding the pipeline itself requires
+
+**Severity: major (found by an independent read-only review of this repo's own gate, not by `copilot-deliver`).**
+
+`audit` sets `ok: false` whenever ANY error-severity finding exists, including the F3
+`protected-path-modified` on `tests/e2e/**` that Stage 1 forces. A wrapper that simply checks
+`report.ok === true` therefore fails on a perfectly legitimate delivery, and a wrapper that only
+inspects `findings[]` fails OPEN when the audit fails for a non-finding reason. Both failure modes
+were reproduced against `scripts/audit-gate.mjs` and fixed: the gate now fails closed on an
+unclassifiable failure (`ok !== true` with zero error findings) while passing when `ok: false` is
+caused solely by a tolerated governance finding.
+
+**Suggested upstream fix:** expose a machine-readable severity split (for example
+`findingsByClass: { antiCheat, governance }`) or a documented `ok`/`okIgnoringGovernance` pair so
+consumers do not have to reimplement this classification.
+
+## F12 — MAJOR: `DEFAULT_PROTECTED_PATHS` protects the gate's own enforcement files with no escape hatch
+
+`.github/**`, `.copilot-deliver.json`, `schemas/`, and `scripts/verify.sh` are protected, which is
+correct, but `audit` offers no way to distinguish "an agent edited the judge" from "a maintainer
+legitimately changed governance in a reviewed commit". Because this repository has no branch
+protection configured, the only remaining defence is CODEOWNERS review, which GitHub does not
+enforce without branch protection.
+
+**Workaround in this repo:** `scripts/audit-gate.mjs` keeps those paths FATAL and tolerates only
+`tests/e2e/**`. Verified: tampering with any of `.github/hooks/hooks.json`, `.copilot-deliver.json`,
+`schemas/openapi.yaml`, `scripts/verify.sh`, `tsconfig.json`, `eslint.config.js`, `vitest.config.ts`
+or `playwright.config.ts` fails the gate.
+**Suggested upstream fix:** document that protected-path enforcement must be paired with branch
+protection, or add a reviewed-waiver mechanism for governance commits.
+
 ## F10 — Tooling friction encountered while integrating (not copilot-deliver bugs)
 
 - `pnpm run preview -- --host 127.0.0.1` silently drops the flags (pnpm passes them as positional args to
