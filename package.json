@@ -15,7 +15,7 @@
     "test:e2e": "playwright test",
     "api:gen": "openapi-typescript schemas/openapi.yaml -o src/api/generated/api.ts",
     "ensure:tool": "node scripts/ensure-copilot-deliver.mjs",
-    "copilot-deliver": "node scripts/copilot-deliver.mjs"
+    "audit:gate": "node scripts/audit-gate.mjs"
   },
   "dependencies": {
     "msw": "^3.0.13",
@@ -34,6 +34,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "copilot-deliver": "github:Torres7707/copilot-deliver#bbd49f65a6d48ff1cc78e80f1a28c66ff096983a",
     "eslint": "^9.39.5",
     "globals": "^16.0.0",
     "jsdom": "^31.3.0",
