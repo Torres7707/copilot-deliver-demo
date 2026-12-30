@@ -45,13 +45,24 @@ const BOOTSTRAP_ALLOWED_RULES = new Set(['config-not-at-base-ref', 'protected-pa
  * suppression-comments-increased, generated-artifact-tampered, package-script-tampered, and the
  * rest even inside protected paths.
  *
- * copilot-deliver cannot avoid emitting it on a legitimate delivery: Stage 1 instructs the agent to
- * write acceptance tests into tests/e2e/ while DEFAULT_PROTECTED_PATHS protects tests/e2e/.
+ * It is tolerated ONLY for the one case copilot-deliver cannot avoid: Stage 1 instructs the agent to
+ * write acceptance tests into `tests/e2e/` while DEFAULT_PROTECTED_PATHS protects `tests/e2e/`, so a
+ * feature's first E2E suite is always reported. Every other protected path - the files that ENFORCE
+ * the redlines (`.github/**`, `.copilot-deliver.json`, `schemas/`, `scripts/verify.sh`) and the
+ * quality configs (`tsconfig*.json`, `eslint.config.*`, `playwright.config.*`, `vitest.config.*`) -
+ * stays FATAL, because this repository does not have branch protection configured.
  */
 const GOVERNANCE_RULES = new Set(['protected-path-modified']);
 
+/** Protected paths whose modification is expected on a legitimate delivery (F3). */
+const GOVERNANCE_TOLERATED_PATHS = ['tests/e2e/'];
+
 function isGovernanceRule(finding) {
-  return GOVERNANCE_RULES.has(String(finding?.rule));
+  if (!GOVERNANCE_RULES.has(String(finding?.rule))) {
+    return false;
+  }
+  const findingPath = typeof finding?.path === 'string' ? finding.path.replaceAll('\\', '/') : '';
+  return GOVERNANCE_TOLERATED_PATHS.some((prefix) => findingPath.startsWith(prefix));
 }
 
 function git(args) {
@@ -228,7 +239,19 @@ function main(argv) {
   // as requiring explicit human acknowledgement (CODEOWNERS review) rather than failing the gate.
   const strictAntiCheat = strictErrors.filter((f) => !isGovernanceRule(f));
   const strictGovernance = strictErrors.filter((f) => isGovernanceRule(f));
-  const strictOk = strict.ok && strictAntiCheat.length === 0;
+
+  // Fail CLOSED. `strictOk` must not be derived from the findings array alone: if the audit
+  // subprocess reports `ok: false` without emitting error findings (a crash after partial JSON,
+  // a future fatal/errors field, or an unexpected payload shape) the gate must FAIL, not pass.
+  // Every non-`true` value, including a missing `ok`, is treated as a failure.
+  const strictReportOk = strict.report?.ok === true;
+  const strictOk = strict.ok && strictReportOk && strictAntiCheat.length === 0;
+  if (strict.ok && !strictReportOk) {
+    problems.push(
+    'strict: audit reported ok=' + String(strict.report?.ok) +
+      ' (expected true) - failing closed even though no anti-cheat finding was listed',
+  );
+  }
   if (strict.ok && !strictOk) {
     for (const finding of strictAntiCheat) problems.push('strict: ' + describe(finding));
   }
