@@ -1,45 +1,94 @@
 ---
 name: deliver
-description: Run the copilot-deliver Stage 0 to Stage 3 delivery workflow for a spec file (e.g. docs/specs/order-export.md) inside VS Code Agent UI, then hand off to deliver-verifier.
-argument-hint: "docs/specs/<spec>.md"
+description: Run the copilot-deliver Stage 0 to Stage 3 delivery workflow for a spec file (e.g. docs/specs/order-export.md) inside the VS Code Agent UI, then hand off to the read-only deliver-verifier.
+argument-hint: 'docs/specs/<spec>.md'
 ---
 
 # Copilot Deliver (`/deliver`)
 
-Start the delivery workflow for the spec path or feature request provided by the user (arguments: `$ARGUMENTS`).
-If `$ARGUMENTS` is empty, default to `docs/specs/order-export.md` (the pre-seeded unimplemented export spec) unless the user named another spec in their message.
+Start the delivery workflow for the spec path or feature request the user asked for. The request
+arrives as `$ARGUMENTS`; if `$ARGUMENTS` is empty, default to `docs/specs/order-export.md` (the
+pre-seeded, deliberately unimplemented export spec) unless the user named another spec in their
+message. Ask the user only when a genuine blocker makes the choice material.
 
 ## CLI invocation in the integrated terminal
-Define once at the start of the run which command prefix works in this workspace:
-- If `node_modules/.bin/copilot-deliver` exists, use `node_modules/.bin/copilot-deliver`;
-- Otherwise run `node scripts/ensure-copilot-deliver.mjs` once (if present) and use `node scripts/copilot-deliver.mjs`.
-In the steps below, `<CD>` stands for that prefix. Also run the repo's own gate scripts where present (`node scripts/audit-gate.mjs` if present, or `<CD> audit`).
+
+The CLI is a pinned git devDependency (`github:Torres7707/copilot-deliver#bbd49f65a6d48ff1cc78e80f1a28c66ff096983a`,
+version 0.1.1). It builds itself during `pnpm install`, so it is already on disk. Define `<CD>` once
+at the start of the run and use it for every CLI call in the steps below:
+
+- `./node_modules/.bin/copilot-deliver` when that file exists (the normal case after `pnpm install`);
+- otherwise `pnpm exec copilot-deliver`;
+- otherwise `npx --no-install copilot-deliver`.
+
+Do not invent a second wrapper script. `node scripts/ensure-copilot-deliver.mjs` only verifies that
+the pinned binary is present and reports its version; it is not needed to run any command.
 
 ## Stage 0: Spec Disambiguation
+
 1. Read the target spec file and follow `.github/skills/deliver-spec-seams/SKILL.md`.
-2. Generate a short run ID (for example `feat-YYYYMMDD`) and record Stage 0 status in the integrated terminal:
+2. Generate a short run ID (for example `feat-YYYYMMDD`) and record the Stage 0 status:
    `<CD> checkpoint --run <runId> --stage 0 --status clear --summary "<summary>" --spec <specPath>`
 3. Ask the user ONLY if there is a genuine blocking ambiguity or frozen-contract conflict.
 
 ## Stage 1: Failing Acceptance Tests
+
 1. Follow `.github/skills/deliver-implement-guard/SKILL.md` to write failing tests annotated with every `AC-N` ID.
-2. Record completion in the integrated terminal:
+2. Record completion:
    `<CD> checkpoint --run <runId> --stage 1 --status done --summary "<tests added>" --spec <specPath>`
 
 ## Stage 2: Guarded Implementation & Repair Loop
-1. Implement minimal production code to satisfy every acceptance criterion without weakening tests or touching protected paths.
-2. Run the standalone gates in the integrated terminal:
-   - `<CD> verify`
-   - audit via `node scripts/audit-gate.mjs` (if present) or `<CD> audit --base origin/main`
-   - `<CD> checkpoint --run <runId> --stage 2 --status done --summary "gates green" --spec <specPath>`
-   If a gate fails, record `--status failed --reason "<error>"` with the same `--run` id; stop immediately on exit code `3` (3 identical errors) and show the generated `BLOCKED.md` instead of looping further.
 
-## Stage 3: Evidence & Independent Verifier Handoff
-1. Ensure Playwright has produced `.copilot-deliver/evidence/playwright-raw.json` via the configured reporter (run `pnpm test:e2e` if needed), then run in the integrated terminal:
+1. Implement minimal production code to satisfy every acceptance criterion without weakening tests or touching protected paths.
+2. Run the gates in the integrated terminal:
+   - `<CD> verify`
+   - **the one official audit entry point of this repository**: `node scripts/audit-gate.mjs`
+     (exactly what CI runs - do NOT also run a second, differently scoped audit such as
+     `<CD> audit --base origin/main`; two audits with two scopes confuse the next step)
+   - `<CD> checkpoint --run <runId> --stage 2 --status done --summary "gates green" --spec <specPath>`
+3. If a gate fails, record `--status failed --reason "<error>"` with the same `--run` id. Stop
+   immediately on exit code `3` (three identical normalized error fingerprints) and show the
+   generated `BLOCKED.md` instead of looping further.
+
+### Reading the audit-gate output (important)
+
+`node scripts/audit-gate.mjs` prints two different kinds of finding, and they are NOT the same thing:
+
+- **anti-cheat findings** (`anti-cheat: ...`) are real violations - weakened tests, relaxed
+  TypeScript strictness, new lint suppressions, a hand-edited generated artifact. They are fatal:
+  fix them and re-run the gate before continuing.
+- **governance findings** (`governance (CODEOWNERS review): ...`) are the `protected-path-modified`
+  entries for files under `.github/`, `scripts/verify.sh`, `playwright.config.ts`, `tests/e2e/` and
+  friends. They are **governance items for CODEOWNERS to review, not anti-cheat violations**. A
+  legitimate delivery touches exactly those paths - the pipeline itself tells you to write
+  acceptance tests in `tests/e2e/` - so these findings are expected and must **not** stall Stage 3.
+  As long as the gate exit code is 0 (that is: zero anti-cheat findings), continue with Stage 3 even
+  though governance findings are listed.
+
+## Stage 3: Commit, Evidence & Independent Verifier Handoff
+
+1. **Commit before you build the evidence.** Work on a dedicated delivery branch (for example
+   `feat/<slug>`). Commit the business code and its tests there, then bind the evidence to that
+   commit:
+   - Never commit the gate-bypass helpers you may have touched while debugging, and never commit
+     `.github/skills/deliver` itself.
+   - Never push to `main` yourself, and never force-push anywhere.
+   - If the environment forbids you from committing, commit and open the PR first, then re-run the
+     evidence step below so the manifest binds the final commit SHA.
+2. Make sure Playwright produced `.copilot-deliver/evidence/playwright-raw.json` through the
+   configured reporter (`pnpm test:e2e` if needed), then run:
    `<CD> evidence --spec <specPath>`
-2. Confirm every acceptance criterion is `VERIFIED` (failed=0, unverified=0) and summarize the AC ↔ Test ↔ Screenshot table.
-3. **Handoff (version-compatible)**: Prefer calling the `request_agent_handoff` tool to offer the user a one-click handoff with:
+3. Confirm every acceptance criterion is `VERIFIED` (failed = 0, unverified = 0) and summarize the
+   AC / Test / Screenshot table. The table's last column legitimately reads `Pending read-only
+verifier` until the independent verifier runs.
+4. **Handoff (version-compatible).** Prefer calling the `request_agent_handoff` tool to offer a
+   one-click handoff:
    - `label`: `Hand off to read-only deliver-verifier`
    - `agent`: `deliver-verifier`
-   - `prompt`: `Review the diff, .copilot-deliver/evidence/ manifest, and every acceptance criterion in strictly read-only mode following .github/skills/deliver-pr-verifier/SKILL.md. Report VERIFIED or UNVERIFIED with concrete findings.`
-   If `request_agent_handoff` is not available in this VS Code version, ask the user to click the Handoff button or switch to the `deliver-verifier` agent in the Agent picker and paste that review prompt.
+   - `prompt`: `Review the diff, .copilot-deliver/evidence/ manifest, and every acceptance criterion
+in strictly read-only mode following .github/skills/deliver-pr-verifier/SKILL.md. Report VERIFIED
+or UNVERIFIED with concrete findings.`
+     If `request_agent_handoff` is not available in this VS Code version, ask the user to click the
+     **Hand off to read-only deliver-verifier** button, or to switch to the `deliver-verifier` agent in
+     the Agent picker and paste that same review prompt. The verifier must run in a fresh, strictly
+     read-only context on a different model than the implementer.

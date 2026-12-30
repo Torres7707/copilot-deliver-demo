@@ -1,18 +1,18 @@
 {
-  "_comment": "copilot-deliver is NOT published to npm: this repo builds it from a pinned commit (d2213a8) into a gitignored .tools/copilot-deliver via scripts/ensure-copilot-deliver.mjs. The hooks therefore invoke the repo wrapper scripts/copilot-deliver.mjs instead of a bare, globally installed copilot-deliver command.",
+  "_comment": "Local-first resolution of the pinned copilot-deliver CLI. Upstream v0.1.1 is consumed as a pinned git devDependency (github:Torres7707/copilot-deliver#bbd49f65a6d48ff1cc78e80f1a28c66ff096983a) whose prepare script builds it during pnpm install, so the local binary in node_modules/.bin is preferred; pnpm exec / npx --no-install / a global install are the fallbacks. This is the exact command shape upstream v0.1.1 generates.",
   "version": 1,
   "hooks": {
     "preToolUse": [
       {
         "type": "command",
-        "command": "node scripts/copilot-deliver.mjs hook-pre-tool",
+        "command": "if [ -x ./node_modules/.bin/copilot-deliver ]; then exec ./node_modules/.bin/copilot-deliver hook-pre-tool; elif command -v pnpm >/dev/null 2>&1 && pnpm exec copilot-deliver --version </dev/null >/dev/null 2>&1; then exec pnpm exec copilot-deliver hook-pre-tool; elif command -v npx >/dev/null 2>&1 && npx --no-install copilot-deliver --version </dev/null >/dev/null 2>&1; then exec npx --no-install copilot-deliver hook-pre-tool; else exec copilot-deliver hook-pre-tool; fi",
         "timeoutSec": 15
       }
     ],
     "stop": [
       {
         "type": "command",
-        "command": "node scripts/copilot-deliver.mjs hook-stop",
+        "command": "if [ -x ./node_modules/.bin/copilot-deliver ]; then exec ./node_modules/.bin/copilot-deliver hook-stop; elif command -v pnpm >/dev/null 2>&1 && pnpm exec copilot-deliver --version </dev/null >/dev/null 2>&1; then exec pnpm exec copilot-deliver hook-stop; elif command -v npx >/dev/null 2>&1 && npx --no-install copilot-deliver --version </dev/null >/dev/null 2>&1; then exec npx --no-install copilot-deliver hook-stop; else exec copilot-deliver hook-stop; fi",
         "timeoutSec": 15
       }
     ]

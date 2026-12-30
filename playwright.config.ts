@@ -11,7 +11,7 @@ export default defineConfig({
   reporter: [
     ['list'],
     [
-      './tests/e2e/copilot-deliver-reporter.mjs',
+      'copilot-deliver/playwright-reporter',
       { outputFile: '.copilot-deliver/evidence/playwright-raw.json' },
     ],
   ],
