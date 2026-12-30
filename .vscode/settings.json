@@ -1,0 +1,22 @@
+{
+  "chat.tools.terminal.autoApprove": {
+    "./scripts/verify.sh": true,
+    "node scripts/copilot-deliver.mjs checkpoint": true,
+    "node scripts/copilot-deliver.mjs verify": true,
+    "node scripts/copilot-deliver.mjs audit": true,
+    "node scripts/copilot-deliver.mjs evidence": true,
+    "node scripts/audit-gate.mjs": true,
+    "pnpm run typecheck": true,
+    "pnpm run lint": true,
+    "pnpm run test": true,
+    "pnpm run build": true,
+    "git push": false,
+    "rm -rf": false,
+    ".env": false
+  },
+  "search.exclude": {
+    "**/.env": true,
+    "**/.env.*": true,
+    "**/.env.example": false
+  }
+}

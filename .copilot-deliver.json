@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "mode": "enforce",
+  "protectedPaths": [
+    ".copilot-deliver.json",
+    "scripts/verify.sh",
+    ".github/hooks/",
+    ".github/",
+    "schemas/",
+    "tests/e2e/",
+    "eslint.config.*",
+    "tsconfig*.json",
+    ".eslintrc*",
+    "playwright.config.*",
+    "vitest.config.*"
+  ],
+  "commands": {
+    "typecheck": "pnpm run typecheck",
+    "lint": "pnpm run lint",
+    "test": "pnpm run test",
+    "build": "pnpm run build",
+    "e2e": "pnpm run test:e2e",
+    "apiGen": "pnpm run api:gen"
+  },
+  "contract": {
+    "type": "generated-from-schema",
+    "schemaPath": "schemas/openapi.yaml",
+    "generatedDir": "src/api/generated",
+    "apiGenCommand": "pnpm run api:gen"
+  },
+  "runner": {
+    "worktreeDir": ".copilot-deliver/worktrees",
+    "stateDir": ".copilot-deliver/state",
+    "branchPrefix": "deliver/",
+    "maxRepairRounds": 3,
+    "implementerModel": "claude-sonnet-4",
+    "verifierModel": "gpt-4.1",
+    "issueLabel": "ready-for-ai",
+    "pollIntervalSeconds": 60,
+    "runtime": "local",
+    "driver": "vscode-agent",
+    "vscode": {
+      "executable": "code",
+      "reuseWindow": true,
+      "stageTimeoutSeconds": 600,
+      "pollIntervalMs": 250,
+      "heartbeatIntervalMs": 5000
+    }
+  },
+  "evidence": {
+    "outputDir": ".copilot-deliver/evidence",
+    "viewports": [
+      "1440x900",
+      "390x844"
+    ],
+    "requireAxe": true
+  },
+  "workspace": {
+    "root": ".",
+    "packageManager": "pnpm",
+    "monorepo": false
+  },
+  "waivers": []
+}
