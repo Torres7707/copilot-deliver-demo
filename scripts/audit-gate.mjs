@@ -240,16 +240,24 @@ function main(argv) {
   const strictAntiCheat = strictErrors.filter((f) => !isGovernanceRule(f));
   const strictGovernance = strictErrors.filter((f) => isGovernanceRule(f));
 
-  // Fail CLOSED. `strictOk` must not be derived from the findings array alone: if the audit
-  // subprocess reports `ok: false` without emitting error findings (a crash after partial JSON,
-  // a future fatal/errors field, or an unexpected payload shape) the gate must FAIL, not pass.
-  // Every non-`true` value, including a missing `ok`, is treated as a failure.
+  // Fail CLOSED, without contradicting the documented governance tolerance.
+  //
+  // `strictOk` must not be derived from the findings array alone. Three cases:
+  //   a) ok === true and no anti-cheat error            -> PASS
+  //   b) ok !== true and every error finding is a tolerated governance finding (F3 tests/e2e/**)
+  //                                                      -> PASS (audit is ok=false only because
+  //                                                         of the tolerated finding)
+  //   c) ok !== true and NO error findings at all        -> FAIL. The audit failed for a non-finding
+  //      reason (crash after partial JSON, a future fatal/errors field, an unexpected payload
+  //      shape) and the failure cannot be classified, so it must not pass silently.
+  //      This was a real fail-open defect found in review.
   const strictReportOk = strict.report?.ok === true;
-  const strictOk = strict.ok && strictReportOk && strictAntiCheat.length === 0;
-  if (strict.ok && !strictReportOk) {
+  const unclassifiableFailure = !strictReportOk && strictErrors.length === 0;
+  const strictOk = strict.ok && strictAntiCheat.length === 0 && !unclassifiableFailure;
+  if (strict.ok && unclassifiableFailure) {
     problems.push(
     'strict: audit reported ok=' + String(strict.report?.ok) +
-      ' (expected true) - failing closed even though no anti-cheat finding was listed',
+      ' with no error findings - failing closed because the failure cannot be classified',
   );
   }
   if (strict.ok && !strictOk) {

@@ -8,7 +8,6 @@ import { EmptyPanel, ErrorPanel, LoadingPanel } from './components/StatePanels';
 import { fetchOrders } from './lib/orders-client';
 import type { Order } from './lib/orders-client';
 import {
-  DEFAULT_SCENARIO,
   DEFAULT_STATUS_FILTER,
   parseUrlState,
   serializeUrlState,
@@ -259,4 +258,3 @@ export default function App() {
   );
 }
 
-export { DEFAULT_SCENARIO };

@@ -145,7 +145,12 @@ export function CreateOrderForm({ scenario, onCreated, onAnnounce }: CreateOrder
   }
 
   return (
-    <form className="order-form" onSubmit={handleSubmit} noValidate>
+    <form
+      className="order-form"
+      onSubmit={handleSubmit}
+      noValidate
+      aria-busy={submitting}
+    >
       <div className="order-form__grid">
         {FIELD_CONFIGS.map((config) => {
           const errors = fieldErrors[config.name] ?? [];
