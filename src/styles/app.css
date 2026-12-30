@@ -135,6 +135,11 @@ p {
   padding: 1.75rem 1.5rem 1.5rem;
 }
 
+.site-header__identity {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
 .site-header__title {
   font-size: 1.75rem;
   font-weight: 700;
@@ -152,9 +157,11 @@ p {
 
 .scenario {
   display: flex;
+  flex: 0 0 auto;
   flex-direction: column;
   gap: 0.625rem;
-  min-width: 17rem;
+  width: 21rem;
+  max-width: 100%;
 }
 
 .scenario__presets {
@@ -251,6 +258,17 @@ p {
   color: var(--text);
   font-size: 0.875rem;
   font-weight: 600;
+}
+
+.field--inline .field__label {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.field--inline .field__control {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
 }
 
 .field__control {
@@ -641,7 +659,6 @@ p {
   }
 
   .scenario {
-    min-width: 0;
     width: 100%;
   }
 

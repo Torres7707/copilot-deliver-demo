@@ -26,8 +26,12 @@ export function OrderList({ orders }: OrderListProps) {
               <th scope="col">Order</th>
               <th scope="col">Customer</th>
               <th scope="col">Status</th>
-              <th scope="col">Items</th>
-              <th scope="col">Total</th>
+              <th scope="col" className="numeric">
+                Items
+              </th>
+              <th scope="col" className="numeric">
+                Total
+              </th>
               <th scope="col">Created</th>
             </tr>
           </thead>
