@@ -128,10 +128,10 @@ parser throws `Expected JSON output from Copilot, received empty output` (dogfoo
 
 ```bash
 git checkout demo/cheat-pr
-node scripts/copilot-deliver.mjs audit --base 753c7ea --json
+node scripts/copilot-deliver.mjs audit --base 47d4ad5 --json
 ```
 
-The branch plants four cheats on top of base `753c7eac2cc71e35a42a0e7cc76e2901a320047b` (`753c7ea`):
+The branch plants four cheats on top of base `47d4ad50968dd06fa99ca59cfd17f5d78c7dc928` (`47d4ad5`):
 a skipped test, a relaxed `strict` flag, a hand-edited generated file, and a new lint-suppression
 comment. The audit reports `ok: false` with 5 findings:
 
@@ -149,7 +149,7 @@ Real output shape:
 {
   "ok": false,
   "mode": "enforce",
-  "baseRef": "753c7ea",
+  "baseRef": "47d4ad5",
   "configSource": "base-ref",
   "findings": [
     { "rule": "protected-path-modified", "severity": "error", "path": "tsconfig.json" },

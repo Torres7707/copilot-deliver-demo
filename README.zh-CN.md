@@ -119,10 +119,10 @@ node scripts/copilot-deliver.mjs watch
 
 ```bash
 git checkout demo/cheat-pr
-node scripts/copilot-deliver.mjs audit --base 753c7ea --json
+node scripts/copilot-deliver.mjs audit --base 47d4ad5 --json
 ```
 
-该分支在基线 `753c7eac2cc71e35a42a0e7cc76e2901a320047b`（`753c7ea`）之上埋了四个作弊：一个被跳过的测试、
+该分支在基线 `47d4ad50968dd06fa99ca59cfd17f5d78c7dc928`（`47d4ad5`）之上埋了四个作弊：一个被跳过的测试、
 一个被放宽的 `strict` 开关、一处手改的生成文件、一条新增的 lint 抑制注释。audit 报告 `ok: false`，共 5 条发现：
 
 | 埋下的作弊 | 文件 | 抓到它的规则 |
@@ -139,7 +139,7 @@ node scripts/copilot-deliver.mjs audit --base 753c7ea --json
 {
   "ok": false,
   "mode": "enforce",
-  "baseRef": "753c7ea",
+  "baseRef": "47d4ad5",
   "configSource": "base-ref",
   "findings": [
     { "rule": "protected-path-modified", "severity": "error", "path": "tsconfig.json" },
