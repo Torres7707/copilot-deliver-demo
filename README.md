@@ -144,6 +144,11 @@ here (see the coverage boundary below).
    `deliver-verifier` agent in the Agent picker and paste the review prompt. The verifier runs in a
    fresh, strictly read-only context on a different model (`gpt-4.1`, while the implementer is
    `claude-sonnet-4`).
+   The `model:` field in `.github/agents/deliver-verifier.agent.md` must name a model that exists in
+   your VS Code model catalog. If `gpt-4.1` is not available there, change it - and change
+   `runner.verifierModel` in `.copilot-deliver.json` to the same name - so the two stay in sync and the
+   verifier still runs on a different model than the implementer. Upstream rejects a verifier model equal
+   to `runner.implementerModel`.
 
 Two notes for this mode:
 

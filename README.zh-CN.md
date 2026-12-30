@@ -131,6 +131,10 @@ VS Code 1.151+ 打开仓库时会提示把 `.github/prompts/*.prompt.md` 迁移�
    VS Code 版本上，就点原生的 **Hand off to read-only deliver-verifier** 按钮，或者在 Agent 选择器里切到
    `deliver-verifier` 并粘贴同样的评审提示词。验证器运行在全新的严格只读上下文里，且使用与实现者不同的模型
    （`gpt-4.1` 对 `claude-sonnet-4`）。
+   `.github/agents/deliver-verifier.agent.md` 里的 `model:` 必须是你本地 VS Code 模型目录里真实存在的模型；
+   如果那里没有 `gpt-4.1`，就把它改成可用的模型，并把 `.copilot-deliver.json` 的 `runner.verifierModel`
+   改成同一个名字，两处保持一致，验证器也仍然与实现者使用不同模型（上游会拒绝验证者模型与
+   `runner.implementerModel` 相同）。
 
 这个方式有两点提醒：
 
