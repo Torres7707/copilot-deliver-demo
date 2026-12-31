@@ -122,32 +122,41 @@ VS Code 1.151+ 打开仓库时会提示把 `.github/prompts/*.prompt.md` 迁移�
 
 1. 用 VS Code（1.151+）打开仓库。
 2. 在集成终端里运行 `pnpm install`，让固定版本的 CLI 就位。
-3. 打开 Copilot Chat，切到 **Agent** 模式。
-4. 输入 `/deliver docs/specs/order-export.md`。
-5. 观察 Stage 0（spec 消歧）-> Stage 1（写带 AC-1..AC-4 标注的失败验收测试）-> Stage 2（受保护的实现）在集成终端里
-   跑独立闸门：`./node_modules/.bin/copilot-deliver verify`、唯一审计入口 `node scripts/audit-gate.mjs`、
+3. 在 VS Code 设置中启用 **`chat.agentHost.handoffs.enabled`**，开关生效后开启一个**新的**
+   Copilot Chat 会话。
+4. 在**正常交互模式**下选择 **`deliver` 自定义 agent**。**不要使用 `Autopilot`**——`Autopilot`
+   会抑制交接按钮并可能触发同模型子 agent 自审；在 `Autopilot` 里输入 `/deliver` 只会加载 Skill，
+   不会切换到 `deliver` agent 及其 `handoffs:` 配置。
+5. 运行 `/deliver docs/specs/order-export.md`，观察 Stage 0（spec 消歧）-> Stage 1（写带
+   AC-1..AC-4 标注的失败验收测试）-> Stage 2（受保护的实现）在集成终端里跑独立闸门：
+   `./node_modules/.bin/copilot-deliver verify`、唯一审计入口 `node scripts/audit-gate.mjs`、
    `./node_modules/.bin/copilot-deliver checkpoint`，然后是 `./node_modules/.bin/copilot-deliver evidence`。
-6. 证据变绿后交接给独立验证器：`deliver` agent 会调用 `request_agent_handoff` 工具给出一键交接；在没有该工具的
-   VS Code 版本上，就点原生的 **Hand off to read-only deliver-verifier** 按钮，或者在 Agent 选择器里切到
-   `deliver-verifier` 并粘贴同样的评审提示词。验证器运行在全新的严格只读上下文里，且使用的模型必须与实现者
-   使用的模型不同。
+   Stage 3 生成证据（状态为 `Pending read-only verifier`）后必须**停止**，禁止自行报告验证者
+   `APPROVE`，也禁止通过子 agent 或在实现者模型上内联执行验证。
+6. Stage 3 停止后，交接给独立验证器：通过 `request_agent_handoff`、原生的
+   **Hand off to read-only deliver-verifier** 按钮，或在 Agent 选择器里开启全新的交互式
+   `deliver-verifier` 会话并粘贴只读评审提示词。验证器运行在全新的严格只读上下文里，且使用的模型必须与
+   实现者使用的模型不同。
    **它不写死任何模型 id**：本仓库和 `copilot-deliver init` 都把模型的选择权交给你——每个 VS Code 订阅
    暴露的模型目录都不一样，写死一个你目录里没有的模型会让这个 agent 根本选不中，交接就直接失败而不是
-   回退。交接弹出后，在你自己的模型目录里挑一个与实现者模型不同的即可，详见
+   回退。验证器会话打开后，**在你自己的模型目录中选择任意一个与实现者模型不同的可用模型**即可，详见
    [验证者模型怎么选](#验证者模型怎么选)。无头 Runner 用的是 `.copilot-deliver.json` 里的
    `runner.verifierModel`，它同样必须与 `runner.implementerModel` 不同（上游会拒绝验证者模型与
    实现者模型相同）。
 
-这个方式有两点提醒：
+这个方式有三点提醒：
 
+- **不要使用 `Autopilot` 或子 agent 自审**——由于 `deliver-verifier.agent.md` 刻意不写死模型 id，
+  通过子 agent 或在 `Autopilot` 下内联执行验证会继承实现者的模型，从而悄无声息地绕过跨模型独立验证
+  （见 [docs/dogfood-findings.md](./docs/dogfood-findings.md) 中的 `F14`）。
 - **不要接受 VS Code 的 prompt 迁移**——本仓库刻意保留 `.github/prompts/deliver.prompt.md` 兼容旧版 VS Code
   （见[不要让 VS Code 迁移本仓库的 prompt](#不要让-vs-code-迁移本仓库的-prompt)）。
 - 审计闸门会输出两类不同的发现：反作弊发现是致命的；而 `.github/`、`tests/e2e/` 等路径上的
   `protected-path-modified` 治理发现是给 CODEOWNERS 评审的项，**不构成**停下来的理由——一次正当交付本来就会
   动到这些路径。
 
-这个方式需要人参与两次：必须有人输入一次 `/deliver`，还必须有人点击交接按钮。哪些环节被真的点过、哪些没有，
-见[诚实的覆盖边界](#诚实的覆盖边界)。
+这个方式需要人参与两次：必须有人以交互模式启动一次 `deliver` 运行，还必须在 Stage 3 停止后触发交接并在
+不同模型上运行 `deliver-verifier`。哪些环节被真的点过、哪些没有，见[诚实的覆盖边界](#诚实的覆盖边界)。
 
 ## 方式二 — 本地自动执行器
 
