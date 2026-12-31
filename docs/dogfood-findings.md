@@ -228,6 +228,24 @@ runtimes - and moves the distinct-model guarantee to `runner.verifierModel` plus
   no-subagent / no-self-review stop guardrail and document the interactive-mode and
   `chat.agentHost.handoffs.enabled` prerequisites.
 
+## F15 — MAJOR: `hook-pre-tool` falsely blocked Copilot's built-in `view` read-file tool on protected paths
+
+**Severity: major (blocks legitimate read-only inspection during live VS Code Copilot sessions).**
+
+- **Symptom:** Once upstream PR #8 enabled fail-closed `toolArgs` inspection in `hook-pre-tool`,
+  live VS Code dogfooding showed Copilot's built-in `view` tool being denied as a protected-path
+  mutation when reading protected files such as `tests/e2e/orders-console.spec.ts`.
+- **Root cause:** `READ_ONLY_TOOL_NAMES` in upstream `src/hooks/pre-tool.ts` did not include `view`
+  (and other built-in read-only Copilot inspection tools), so `view` fell through to the
+  protected-path write check. In the same audit, `SHELL_TOOL_NAMES` also omitted `powershell`,
+  leaving Windows PowerShell commands outside shell-command inspection.
+- **Resolution:** Fixed upstream in `copilot-deliver` PR #10 (`ac2b96e`, v0.1.2), which adds `view`
+  and the other strictly read-only Copilot/VS Code inspection tools to `READ_ONLY_TOOL_NAMES` and
+  adds `powershell` to `SHELL_TOOL_NAMES` while preserving `.env*` secret blocking and protected-path
+  write denials (`edit`/`create`). Consumed here by updating the pinned commit to `ac2b96e` and
+  re-verifying `view` allow (protected non-secret file), `view` deny (`.env`), and `edit` deny
+  (protected file).
+
 ## F10 — Tooling friction encountered while integrating (not copilot-deliver bugs)
 
 - `pnpm run preview -- --host 127.0.0.1` silently drops the flags (pnpm passes them as positional args to
