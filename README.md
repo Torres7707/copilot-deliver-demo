@@ -13,7 +13,7 @@ Vite 8 + React 19 + TypeScript 5.9 (`strict: true`), pnpm, MSW 3, Vitest 5, Play
 `@axe-core/playwright`, `openapi-typescript`, and ESLint 9 flat config.
 
 Since **copilot-deliver v0.1.1** the pipeline's own CLI is consumed natively (now pinned at
-**v0.1.2**, `4182c7c`): `copilot-deliver` is a pinned git devDependency that builds itself during
+**v0.1.2**, `79a308e`): `copilot-deliver` is a pinned git devDependency that builds itself during
 `pnpm install`. There is no clone step, no `.tools/` directory, and no wrapper script any more -
 every command below is plain CLI usage.
 
@@ -26,7 +26,7 @@ every command below is plain CLI usage.
 | Tests | 42 unit tests across 4 files (Vitest) and 16 E2E tests (8 Playwright tests x 2 projects: `desktop` 1440x900 and `mobile` 390x844). |
 | Accessibility gate | axe runs inside every E2E test; the suite is green with 0 critical or serious violations. |
 | Real governance output | The `.github/` agents, prompt, skills, and hooks plus `.copilot-deliver.json` are `copilot-deliver init` output, edited only where the tool's own assets assumed an npm-published CLI. |
-| Native CLI consumption | `copilot-deliver` v0.1.2 is a pinned git devDependency (`4182c7c`); `pnpm install` builds it, and the local binary is what the hooks, the CI workflow and the `/deliver` skill call. |
+| Native CLI consumption | `copilot-deliver` v0.1.2 is a pinned git devDependency (`79a308e`); `pnpm install` builds it, and the local binary is what the hooks, the CI workflow and the `/deliver` skill call. |
 | A spec you can run | `docs/specs/order-export.md` (AC-1..AC-4) is ready for delivery and deliberately not implemented yet, so `/deliver` has real work to do. |
 | A cheat-demo branch | `demo/cheat-pr` plants four classic AI-cheat patterns; `audit` catches all of them. Never merged. |
 
@@ -48,14 +48,14 @@ pnpm build && pnpm preview                      # http://localhost:4173
 
 ### The pinned CLI
 
-`copilot-deliver` is pinned at commit `4182c7c8d82ebc4b513f9a662429d5fc7663ce07` (`4182c7c`, version
+`copilot-deliver` is pinned at commit `79a308ef65ca77467c930dd436f119b771797be1` (`79a308e`, version
 `0.1.2`) and is **not published to npm**, so `npx copilot-deliver` cannot resolve it. It is consumed as a
 git devDependency:
 
 ```json
 {
   "devDependencies": {
-    "copilot-deliver": "github:Torres7707/copilot-deliver#4182c7c8d82ebc4b513f9a662429d5fc7663ce07"
+    "copilot-deliver": "github:Torres7707/copilot-deliver#79a308ef65ca77467c930dd436f119b771797be1"
   }
 }
 ```
@@ -67,7 +67,7 @@ commit, a bare `copilot-deliver: true` key does not match:
 
 ```yaml
 allowBuilds:
-  "copilot-deliver@https://codeload.github.com/Torres7707/copilot-deliver/tar.gz/4182c7c8d82ebc4b513f9a662429d5fc7663ce07": true
+  "copilot-deliver@https://codeload.github.com/Torres7707/copilot-deliver/tar.gz/79a308ef65ca77467c930dd436f119b771797be1": true
 ```
 
 After `pnpm install` the binary is at `node_modules/.bin/copilot-deliver`. Every command in this
@@ -259,7 +259,7 @@ The command exits non-zero. `demo/cheat-pr` exists only to be audited - **never 
 | `node scripts/audit-gate.mjs --json` | The one official audit entry point of this repository, identical to what CI runs. It calls the native audit with `--bootstrap` and then applies **upstream's own** gate helper, `evaluateAuditGate(report, { allowGovernanceOnly: true })`: anti-cheat findings are fatal, governance findings (`protected-path-modified`) are reported for CODEOWNERS review and do **not** block the delivery, and anything the native audit cannot classify fails closed. |
 | `./node_modules/.bin/copilot-deliver evidence --spec docs/specs/orders-console.md --json` | Builds the deterministic AC manifest and the PR traceability table from the Playwright reporter output (v0.1.2 also supports `(logic)` acceptance-criterion unit-test and coverage evidence). |
 | `node scripts/verify-evidence.mjs --json` | Independently re-checks the manifest: `commitSha` equals `git rev-parse HEAD`, every screenshot exists inside the repo and its bytes hash to the recorded sha256, and `failed === 0 && unverified === 0`. |
-| `./node_modules/.bin/copilot-deliver hook-pre-tool` | The `preToolUse` guard behind `.github/hooks/hooks.json`: allows normal work, denies protected paths, `.env*`, `rm -rf /`, `git push`, `git reset --hard`, redirects into `schemas/`, and interpreters touching `scripts/`. v0.1.2 (`4182c7c`) parses `toolArgs` fail-closed, uses a quote-aware POSIX shell parser with a per-segment Stage 0-3 safe allow-list (handling quoted punctuation and benign `2>&1` / `/dev/null` redirections while blocking command-substitution and shell-bypass attacks), allows read-only Copilot tools such as `view` and `ask_user` on non-secret paths, guards `powershell`, and writes sanitized deny reasons to `stderr`. Deny exits 2; malformed stdin fails closed. |
+| `./node_modules/.bin/copilot-deliver hook-pre-tool` | The `preToolUse` guard behind `.github/hooks/hooks.json`: allows normal work, denies protected paths, `.env*`, `rm -rf /`, `git push`, `git reset --hard`, redirects into `schemas/`, and interpreters touching `scripts/`. v0.1.2 (`79a308e`) parses `toolArgs` fail-closed, uses a quote-aware POSIX shell parser with a per-segment Stage 0-3 safe allow-list (handling quoted punctuation and benign `2>&1` / `/dev/null` redirections while blocking command-substitution and shell-bypass attacks), allows read-only Copilot tools such as `view` and `ask_user` on non-secret paths, guards `powershell`, classifies every shell segment as read-only or mutating so pure reads that merely mention a protected path (read-only `git show` / `cat-file` / `blame` / `log -p` / `diff`, read-only filters such as `sed -n`, `awk`, `head` or `grep`, and redirects that resolve outside the repository) are allowed while every mutation into the repository or into a protected path stays denied, and writes sanitized deny reasons to `stderr`. Deny exits 2; malformed stdin fails closed. |
 | `./node_modules/.bin/copilot-deliver checkpoint --run <id> --stage <n> --status <s> --spec <path>` | Records a stage receipt and enforces the standalone 3-round circuit breaker: rounds 1-2 exit 0, round 3 (three consecutive identical normalized error fingerprints) exits 3 and writes `BLOCKED.md`. |
 | `./node_modules/.bin/copilot-deliver run <spec-or-issue>` | The 4-stage automated delivery pipeline (Stage 0 disambiguation, Stage 1 failing AC tests, Stage 2 guarded implementation and repair, Stage 3 evidence and verifier handoff). |
 | `./scripts/verify.sh` | Convenience wrapper: `audit` then `verify`, with flags passed through (for example `--canary`). |
@@ -308,10 +308,10 @@ also records what was re-verified against v0.1.1 (`bbd49f6`).
 
 Source of truth: [docs/dogfood-findings.md](./docs/dogfood-findings.md).
 
-Verified for real, against the real binary at `4182c7c` (v0.1.2), in this repository:
+Verified for real, against the real binary at `79a308e` (v0.1.2), in this repository:
 
 - `pnpm install` and `pnpm install --frozen-lockfile`: the pinned git devDependency builds itself and lands in `node_modules/.bin`.
-- `ensure-copilot-deliver.mjs --json`: `ok: true`, `version: "0.1.2"`, `commitShort: "4182c7c"`.
+- `ensure-copilot-deliver.mjs --json`: `ok: true`, `version: "0.1.2"`, `commitShort: "79a308e"`.
 - `doctor --json`: `ok: true` (0 failures), `vscode-ui` reports `ready: true`, `codeowners` passes, and the v0.1.2 `runner-models`, `unit-evidence`, and `node-path` checks are active (`runner-models` warns when blank by default; `node-path` warns when `node` lives outside standard POSIX system directories such as version-manager shims).
 - `verify --json`: 6/6 stages green (`apiGen`, `typecheck`, `lint`, `test` 42/42, `build`, `e2e` 16/16 against a built preview server), with zero drift in `src/api/generated`.
 - `audit-gate`: PASS (exit 0) - 0 anti-cheat findings, 4 governance findings (`protected-path-modified` on `.github/agents/deliver.agent.md`, `.github/hooks/hooks.json`, `.github/skills/deliver/SKILL.md`, and `scripts/verify.sh`) reported for CODEOWNERS review.

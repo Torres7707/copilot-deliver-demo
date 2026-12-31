@@ -10,7 +10,7 @@
 仓库里的一切都由流水线自己产出，并在本地验证过：Vite 8 + React 19 + TypeScript 5.9（`strict: true`）、
 pnpm、MSW 3、Vitest 5、Playwright 1.66、`@axe-core/playwright`、`openapi-typescript`，以及 ESLint 9 flat config。
 
-从 **copilot-deliver v0.1.1** 开始，流水线自己的 CLI 以原生方式接入（现固定在 **v0.1.2**，`4182c7c`）：
+从 **copilot-deliver v0.1.1** 开始，流水线自己的 CLI 以原生方式接入（现固定在 **v0.1.2**，`79a308e`）：
 `copilot-deliver` 是一个固定版本的 git devDependency，在 `pnpm install` 时自己构建自己。再没有 clone 步骤、
 没有 `.tools/` 目录、也没有包装脚本——下面每条命令都是直接调用 CLI。
 
@@ -23,7 +23,7 @@ pnpm、MSW 3、Vitest 5、Playwright 1.66、`@axe-core/playwright`、`openapi-ty
 | 测试 | 4 个文件共 42 个单元测试（Vitest），加上 16 个 E2E 测试（8 个 Playwright 测试 × 2 个 project：`desktop` 1440x900 与 `mobile` 390x844）。 |
 | 无障碍闸门 | 每个 E2E 测试里都跑 axe；整套用例在 0 个 critical / serious 违规下通过。 |
 | 真实的治理产物 | `.github/` 下的 agent、prompt、skill、hooks 以及 `.copilot-deliver.json` 都是 `copilot-deliver init` 的输出，只在工具自带的资产假设 CLI 已发布到 npm 的地方做过修改。 |
-| 原生 CLI 接入 | `copilot-deliver` v0.1.2 是固定版本的 git devDependency（`4182c7c`）；`pnpm install` 会把它构建出来，hooks、CI 工作流和 `/deliver` skill 调用的都是本地这个二进制。 |
+| 原生 CLI 接入 | `copilot-deliver` v0.1.2 是固定版本的 git devDependency（`79a308e`）；`pnpm install` 会把它构建出来，hooks、CI 工作流和 `/deliver` skill 调用的都是本地这个二进制。 |
 | 一份可以跑的 spec | `docs/specs/order-export.md`（AC-1..AC-4）已就绪但故意尚未实现，好让 `/deliver` 有真活可干。 |
 | 作弊演示分支 | `demo/cheat-pr` 埋了四种典型的 AI 作弊手法，`audit` 全部能抓到。该分支永不合并。 |
 
@@ -45,13 +45,13 @@ pnpm build && pnpm preview                      # http://localhost:4173
 
 ### 固定版本的 CLI
 
-`copilot-deliver` 固定在提交 `4182c7c8d82ebc4b513f9a662429d5fc7663ce07`（短哈希 `4182c7c`，版本 `0.1.2`），并且
+`copilot-deliver` 固定在提交 `79a308ef65ca77467c930dd436f119b771797be1`（短哈希 `79a308e`，版本 `0.1.2`），并且
 **没有发布到 npm**，所以 `npx copilot-deliver` 解析不到。它以 git devDependency 的方式接入：
 
 ```json
 {
   "devDependencies": {
-    "copilot-deliver": "github:Torres7707/copilot-deliver#4182c7c8d82ebc4b513f9a662429d5fc7663ce07"
+    "copilot-deliver": "github:Torres7707/copilot-deliver#79a308ef65ca77467c930dd436f119b771797be1"
   }
 }
 ```
@@ -62,7 +62,7 @@ URL，写成 `copilot-deliver: true` 是不匹配的：
 
 ```yaml
 allowBuilds:
-  "copilot-deliver@https://codeload.github.com/Torres7707/copilot-deliver/tar.gz/4182c7c8d82ebc4b513f9a662429d5fc7663ce07": true
+  "copilot-deliver@https://codeload.github.com/Torres7707/copilot-deliver/tar.gz/79a308ef65ca77467c930dd436f119b771797be1": true
 ```
 
 `pnpm install` 之后二进制位于 `node_modules/.bin/copilot-deliver`。本文所有命令都写成
@@ -240,7 +240,7 @@ git checkout demo/cheat-pr
 | `node scripts/audit-gate.mjs --json` | 本仓库唯一的官方审计入口，与 CI 完全一致。它用 `--bootstrap` 调用原生审计，然后套用**上游自己的**闸门函数 `evaluateAuditGate(report, { allowGovernanceOnly: true })`：反作弊发现是致命的；治理发现（`protected-path-modified`）会被报告出来交给 CODEOWNERS 评审，但**不会**阻断交付；原生审计无法归类的任何情况都一律失败（fail closed）。 |
 | `./node_modules/.bin/copilot-deliver evidence --spec docs/specs/orders-console.md --json` | 从 Playwright reporter 产物构建确定性的 AC 清单与 PR 追溯表（v0.1.2 同时支持 `(logic)` 验收标准的单元测试与覆盖率证据）。 |
 | `node scripts/verify-evidence.mjs --json` | 独立复核清单：`commitSha` 等于 `git rev-parse HEAD`，每张截图都在仓库内且字节哈希等于记录的 sha256，并且 `failed === 0 && unverified === 0`。 |
-| `./node_modules/.bin/copilot-deliver hook-pre-tool` | `.github/hooks/hooks.json` 背后的 `preToolUse` 守卫：放行正常工作，拒绝受保护路径、`.env*`、`rm -rf /`、`git push`、`git reset --hard`、往 `schemas/` 里重定向、以及触碰 `scripts/` 的解释器。v0.1.2（`4182c7c`）会对 `toolArgs` 做失败关闭解析，采用引号感知的 POSIX shell 解析器与按段 Stage 0-3 安全命令白名单（正确处理引号内标点与良性 `2>&1` / `/dev/null` 重定向，同时阻断命令替换和 shell 绕过攻击），放行非敏感路径上的 `view` / `ask_user` 等只读 Copilot 工具，守卫 `powershell`，并把净化后的拒绝原因写入 `stderr`。拒绝时退出 2；stdin 畸形时失败关闭。 |
+| `./node_modules/.bin/copilot-deliver hook-pre-tool` | `.github/hooks/hooks.json` 背后的 `preToolUse` 守卫：放行正常工作，拒绝受保护路径、`.env*`、`rm -rf /`、`git push`、`git reset --hard`、往 `schemas/` 里重定向、以及触碰 `scripts/` 的解释器。v0.1.2（`79a308e`）会对 `toolArgs` 做失败关闭解析，采用引号感知的 POSIX shell 解析器与按段 Stage 0-3 安全命令白名单（正确处理引号内标点与良性 `2>&1` / `/dev/null` 重定向，同时阻断命令替换和 shell 绕过攻击），放行非敏感路径上的 `view` / `ask_user` 等只读 Copilot 工具，守卫 `powershell`，逐段判定 shell 命令是只读还是写入，因此只是提到受保护路径的纯读取命令（只读的 `git show` / `cat-file` / `blame` / `log -p` / `diff`，以及 `sed -n`、`awk`、`head`、`grep` 等只读过滤器和解析到仓库之外的重定向）会被放行，而所有写入仓库或受保护路径的变更仍会被拒绝；并把净化后的拒绝原因写入 `stderr`。拒绝时退出 2；stdin 畸形时失败关闭。 |
 | `./node_modules/.bin/copilot-deliver checkpoint --run <id> --stage <n> --status <s> --spec <path>` | 记录阶段回执并执行独立的三轮熔断器：第 1-2 轮退出 0，第 3 轮（三次相同的归一化错误指纹）退出 3 并写出 `BLOCKED.md`。 |
 | `./node_modules/.bin/copilot-deliver run <spec-or-issue>` | 4 段自动交付流水线（Stage 0 消歧、Stage 1 失败的 AC 测试、Stage 2 受保护的实现与修复、Stage 3 证据与验证器交接）。 |
 | `./scripts/verify.sh` | 便捷封装：先 `audit` 后 `verify`，参数可透传（例如 `--canary`）。 |
@@ -289,10 +289,10 @@ pnpm-workspace.yaml               pnpm 允许列表，让固定版本的 CLI 在
 
 唯一事实来源：[docs/dogfood-findings.md](./docs/dogfood-findings.md)。
 
-在本仓库里，针对 `4182c7c`（v0.1.2）真实二进制验证过的部分：
+在本仓库里，针对 `79a308e`（v0.1.2）真实二进制验证过的部分：
 
 - `pnpm install` 与 `pnpm install --frozen-lockfile`：固定版本的 git devDependency 自己构建自己，并落到 `node_modules/.bin`。
-- `ensure-copilot-deliver.mjs --json`：`ok: true`，`version: "0.1.2"`，`commitShort: "4182c7c"`。
+- `ensure-copilot-deliver.mjs --json`：`ok: true`，`version: "0.1.2"`，`commitShort: "79a308e"`。
 - `doctor --json`：`ok: true`（0 个 fail），`vscode-ui` 报告 `ready: true`，`codeowners` 通过，且 v0.1.2 新增的 `runner-models`、`unit-evidence` 与 `node-path` 检查生效（默认留空时 `runner-models` 给出告警；`node` 位于非标准 POSIX 目录如版本管理器路径时 `node-path` 给出告警）。
 - `verify --json`：6/6 段全绿（`apiGen`、`typecheck`、`lint`、`test` 42/42、`build`、`e2e` 16/16，对着构建产物预览服务器实跑），`src/api/generated` 无漂移。
 - `audit-gate`：PASS（退出 0）——0 条反作弊发现、4 条治理发现（`.github/agents/deliver.agent.md`、`.github/hooks/hooks.json`、`.github/skills/deliver/SKILL.md`、`scripts/verify.sh` 的 `protected-path-modified`）交给 CODEOWNERS 评审。
