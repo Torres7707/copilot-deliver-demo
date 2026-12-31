@@ -15,7 +15,7 @@ Default posture: **escalate only on blocker**.
 
 ## CLI invocation
 
-`copilot-deliver` is a pinned git devDependency (v0.1.2, commit `ac2b96e546a3162cf51cc40d9d4ef83085b92f0f`)
+`copilot-deliver` is a pinned git devDependency (v0.1.2, commit `4182c7c8d82ebc4b513f9a662429d5fc7663ce07`)
 that builds itself during `pnpm install`. Use `./node_modules/.bin/copilot-deliver` (fall back to
 `pnpm exec copilot-deliver`) for every CLI call below. Do not create a second wrapper script.
 
