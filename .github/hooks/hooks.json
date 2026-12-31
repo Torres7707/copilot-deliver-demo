@@ -1,5 +1,5 @@
 {
-  "_comment": "Local-first resolution of the pinned copilot-deliver CLI. Upstream v0.1.2 is consumed as a pinned git devDependency (github:Torres7707/copilot-deliver#4f19c3dc985971bc034734f8665814b06ffc8807) whose prepare script builds it during pnpm install, so the local binary in node_modules/.bin is preferred; pnpm exec / npx --no-install / a global install are the fallbacks. This is the exact command shape upstream v0.1.2 generates.",
+  "_comment": "Local-first resolution of the pinned copilot-deliver CLI. Upstream v0.1.2 is consumed as a pinned git devDependency (github:Torres7707/copilot-deliver#240f99fef74fb9c305b740e1a05088e88825e5dd) whose prepare script builds it during pnpm install, so the local binary in node_modules/.bin is preferred; pnpm exec / npx --no-install / a global install are the fallbacks. This is the exact command shape upstream v0.1.2 generates.",
   "version": 1,
   "hooks": {
     "preToolUse": [

@@ -18,7 +18,7 @@ message. Ask the user only when a genuine blocker makes the choice material.
 
 ## CLI invocation in the integrated terminal
 
-The CLI is a pinned git devDependency (`github:Torres7707/copilot-deliver#4f19c3dc985971bc034734f8665814b06ffc8807`,
+The CLI is a pinned git devDependency (`github:Torres7707/copilot-deliver#240f99fef74fb9c305b740e1a05088e88825e5dd`,
 version 0.1.2). It builds itself during `pnpm install`, so it is already on disk. Define `<CD>` once
 at the start of the run and use it for every CLI call in the steps below:
 
@@ -113,3 +113,4 @@ the pinned binary is present and reports its version; it is not needed to run an
 - Unified redacted JSONL logs: `.copilot-deliver/logs/cli.jsonl`, `.copilot-deliver/logs/errors.jsonl`, and `.copilot-deliver/hooks/pre-tool.jsonl` (auto-enabled when `.copilot-deliver.json` or `.copilot-deliver/` exists; opt out globally with `COPILOT_DELIVER_LOG=0`/`false`, hook-only opt-out with `COPILOT_DELIVER_HOOK_LOG=0`/`false`; 5 MB rotation).
 - Optional `COPILOT_DELIVER_DENY_WEBHOOK`: off by default; when set to an `http://` or `https://` endpoint, POSTs sanitized deny records with a 1.5s timeout; failures are silently isolated and never alter hook decisions or exit codes.
 - `<CD> logs` (flags: `--errors`, `--hooks`, `--json`, `--export`, `-o, --output`): `--export` outputs a redacted, `~/`-anonymized GitHub-Issue-ready Markdown diagnostic report; `--output` / `-o` / `--cwd` cannot target protected paths.
+- Inline `node -e` / `-p` / `--print` / `--eval` is allowed only when provably read-only (literal non-protected, non-`.env*` paths passed to read-only `fs` methods, pure `JSON` / `Object` / `Array` / `Math` helpers, and `console.*` or `process.stdout` / `stderr.write`; no writes, spawns, network, dynamic `require` / `import`, comments, template literals, or extra flags/args), so a read-only `node -e` JSON summary can be chained after an audited read such as `<CD> evidence --spec <spec> --json > /tmp/...`. A non-read-only `node` denial suggests folding the JSON parsing into a single read-only `node -e` call or using `<CD> logs --json`. Inside protected-path contexts, reading protected paths/ancestors or `.env*` files, piping protected output into `node -e`, writes/spawns/network, and repo-write redirects stay denied; out-of-repo absolute paths are excluded from protected-ancestor matching while symlinks resolving into the repository remain blocked.
