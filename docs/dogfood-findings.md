@@ -246,6 +246,26 @@ runtimes - and moves the distinct-model guarantee to `runner.verifierModel` plus
   re-verifying `view` allow (protected non-secret file), `view` deny (`.env`), and `edit` deny
   (protected file).
 
+## F16 — MAJOR: `hook-pre-tool` raw-string regexes falsely blocked quoted punctuation and `2>&1` / chained Stage 0-3 commands
+
+**Severity: major (blocks legitimate Stage 0-3 `copilot-deliver` shell invocations during live VS Code Copilot sessions).**
+
+- **Symptom:** Live VS Code dogfooding showed `hook-pre-tool` denying legitimate shell invocations
+  such as `copilot-deliver checkpoint ... --summary "Reuses GET /api/orders; no contract change." --spec docs/specs/order-export.md`
+  (a semicolon inside a quoted `--summary` string) as well as Stage 0-3 commands using harmless
+  file-descriptor redirection (`2>&1`) or simple chaining (such as `; echo "exit=$?"`).
+- **Root cause:** `src/hooks/pre-tool.ts` checked whole command strings with naive raw-string
+  chaining and redirection regexes that did not understand POSIX quoting or distinguish benign
+  fd/null redirections (`2>&1`, `>/dev/null`, `</dev/null`) from mutating file redirections.
+- **Resolution:** Fixed upstream in `copilot-deliver` PR #11 (`4182c7c`, v0.1.2), which replaces
+  the raw-string regexes with a quote-aware POSIX shell parser (`src/hooks/shell-parser.ts`),
+  evaluates each segment independently against an audited Stage 0-3 safe command allow-list,
+  adds `ask_user` to `READ_ONLY_TOOL_NAMES`, and hardens bypass defenses (including command
+  substitution inside quoted arguments, transitive pipe-to-shell, and mutating redirects).
+  Consumed here by updating the pinned commit to `4182c7c` and re-verifying quoted
+  `checkpoint --summary "...;..."` allow, `2>&1; echo "exit=$?"` allow, `view` allow/deny,
+  and `$(rm -rf .github/hooks)` deny.
+
 ## F10 — Tooling friction encountered while integrating (not copilot-deliver bugs)
 
 - `pnpm run preview -- --host 127.0.0.1` silently drops the flags (pnpm passes them as positional args to

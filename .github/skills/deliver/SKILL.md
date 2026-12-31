@@ -18,7 +18,7 @@ message. Ask the user only when a genuine blocker makes the choice material.
 
 ## CLI invocation in the integrated terminal
 
-The CLI is a pinned git devDependency (`github:Torres7707/copilot-deliver#ac2b96e546a3162cf51cc40d9d4ef83085b92f0f`,
+The CLI is a pinned git devDependency (`github:Torres7707/copilot-deliver#4182c7c8d82ebc4b513f9a662429d5fc7663ce07`,
 version 0.1.2). It builds itself during `pnpm install`, so it is already on disk. Define `<CD>` once
 at the start of the run and use it for every CLI call in the steps below:
 
