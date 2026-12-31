@@ -11,6 +11,11 @@ arrives as `$ARGUMENTS`; if `$ARGUMENTS` is empty, default to `docs/specs/order-
 pre-seeded, deliberately unimplemented export spec) unless the user named another spec in their
 message. Ask the user only when a genuine blocker makes the choice material.
 
+> **Interactive mode required:** Native handoff buttons require running the `deliver` custom agent
+> in normal interactive mode (**not `Autopilot`**) with `chat.agentHost.handoffs.enabled` enabled in
+> VS Code Settings (start a new chat session after toggling). Typing `/deliver` inside `Autopilot`
+> loads only this Skill and does not switch to the `deliver` agent's `handoffs:`.
+
 ## CLI invocation in the integrated terminal
 
 The CLI is a pinned git devDependency (`github:Torres7707/copilot-deliver#bbd49f65a6d48ff1cc78e80f1a28c66ff096983a`,
@@ -80,15 +85,23 @@ the pinned binary is present and reports its version; it is not needed to run an
    `<CD> evidence --spec <specPath>`
 3. Confirm every acceptance criterion is `VERIFIED` (failed = 0, unverified = 0) and summarize the
    AC / Test / Screenshot table. The table's last column legitimately reads `Pending read-only
-verifier` until the independent verifier runs.
-4. **Handoff (version-compatible).** Prefer calling the `request_agent_handoff` tool to offer a
-   one-click handoff:
-   - `label`: `Hand off to read-only deliver-verifier`
-   - `agent`: `deliver-verifier`
-   - `prompt`: `Review the diff, .copilot-deliver/evidence/ manifest, and every acceptance criterion
-in strictly read-only mode following .github/skills/deliver-pr-verifier/SKILL.md. Report VERIFIED
-or UNVERIFIED with concrete findings.`
-     If `request_agent_handoff` is not available in this VS Code version, ask the user to click the
-     **Hand off to read-only deliver-verifier** button, or to switch to the `deliver-verifier` agent in
-     the Agent picker and paste that same review prompt. The verifier must run in a fresh, strictly
-     read-only context on a different model than the implementer.
+   verifier` until the independent verifier runs. **Stop here** after generating and summarizing
+   the evidence — never self-report verifier `APPROVE`.
+4. **Interactive handoff (no subagent or inline self-review).**
+   - **Prerequisites for native handoff buttons:** Run the `deliver` custom agent in normal interactive
+     mode (**not `Autopilot`**) with `chat.agentHost.handoffs.enabled` enabled in VS Code Settings
+     (start a new chat session after toggling).
+   - **FORBIDDEN — no subagent or inline self-review:** Never invoke `deliver-verifier` via a subagent
+     (`runSubagent` or any background sub-agent) and never run verification inline on the implementer's
+     model. Because `.github/agents/deliver-verifier.agent.md` intentionally pins no `model:` field,
+     subagent or `Autopilot` execution inherits the implementer's model and silently defeats
+     distinct-model verification.
+   - **Required handoff:** After stopping at `Pending read-only verifier`, call the interactive
+     `request_agent_handoff` tool with:
+     - `label`: `Hand off to read-only deliver-verifier`
+     - `agent`: `deliver-verifier`
+     - `prompt`: `Review the diff, .copilot-deliver/evidence/ manifest, and every acceptance criterion in strictly read-only mode following .github/skills/deliver-pr-verifier/SKILL.md. Report VERIFIED or UNVERIFIED with concrete findings.`
+   - **Fallback when `request_agent_handoff` is unavailable or suppressed:** Stop immediately and tell
+     the user to click the **Hand off to read-only deliver-verifier** button or open a fresh
+     interactive `deliver-verifier` session in the Agent picker on a distinct model from their own
+     catalog and paste that review prompt.

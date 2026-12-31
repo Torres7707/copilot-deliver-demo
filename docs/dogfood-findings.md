@@ -200,6 +200,34 @@ the repository hardcodes a model.
 (v0.1.2) removes the pinned id for exactly this reason - a retired id makes the agent unselectable in newer
 runtimes - and moves the distinct-model guarantee to `runner.verifierModel` plus the agent instructions.
 
+## F14 — MAJOR: Autopilot + `/deliver` Skill suppresses handoff buttons and allows same-model subagent self-review
+
+**Severity: major (breaks interactive Stage 3 handoff and silently bypasses distinct-model verification).**
+
+- **Why handoff buttons did not appear:** Typing `/deliver` inside `Autopilot` loads only
+  `.github/skills/deliver/SKILL.md` and does not switch to `.github/agents/deliver.agent.md`, where
+  `handoffs:` is declared. `Autopilot` also suppresses interactive handoff buttons, and native
+  handoff buttons require `chat.agentHost.handoffs.enabled` to be enabled in VS Code Settings (with
+  a new chat session started after toggling).
+- **Why subagent self-review bypasses distinct-model verification:** Because
+  `.github/agents/deliver-verifier.agent.md` intentionally pins no `model:` field (F13), invoking
+  `deliver-verifier` through a subagent (`runSubagent` / background sub-agent) or verifying inline
+  under `Autopilot` inherits the implementer's active model instead of prompting for a distinct
+  model, allowing the same model to self-review and even report verifier `APPROVE`.
+- **Guardrails added in this repo:** `.github/agents/deliver.agent.md`,
+  `.github/skills/deliver/SKILL.md`, and `.github/prompts/deliver.prompt.md` now explicitly forbid
+  subagent or inline self-review, require Stage 3 to stop after generating evidence (`Pending
+  read-only verifier`) without self-reporting verifier `APPROVE`, and require interactive
+  `request_agent_handoff` (or stopping and instructing the user to click the handoff button or open a
+  fresh interactive `deliver-verifier` session on a distinct model). `README.md` and
+  `README.zh-CN.md` document interactive `deliver` custom-agent selection (not `Autopilot`),
+  `chat.agentHost.handoffs.enabled`, and picking any available distinct model from the user's own
+  catalog. Live VS Code GUI click-through in interactive `deliver` mode with
+  `chat.agentHost.handoffs.enabled` remains an unverified manual boundary.
+- **Suggested upstream fix:** `copilot-deliver init` templates should include the same
+  no-subagent / no-self-review stop guardrail and document the interactive-mode and
+  `chat.agentHost.handoffs.enabled` prerequisites.
+
 ## F10 — Tooling friction encountered while integrating (not copilot-deliver bugs)
 
 - `pnpm run preview -- --host 127.0.0.1` silently drops the flags (pnpm passes them as positional args to

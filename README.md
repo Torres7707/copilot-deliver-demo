@@ -131,28 +131,37 @@ here (see the coverage boundary below).
 
 1. Open the repository in VS Code (1.151+).
 2. Run `pnpm install` in the integrated terminal so the pinned CLI is built.
-3. Open Copilot Chat and switch it to **Agent** mode.
-4. Type `/deliver docs/specs/order-export.md`.
-5. Watch Stage 0 (spec disambiguation) -> Stage 1 (failing acceptance tests annotated with AC-1..AC-4)
-   -> Stage 2 (guarded implementation) run the gates in the integrated terminal:
-   `./node_modules/.bin/copilot-deliver verify`, the single audit entry point
-   `node scripts/audit-gate.mjs`, `./node_modules/.bin/copilot-deliver checkpoint`, and then
-   `./node_modules/.bin/copilot-deliver evidence`.
-6. When the evidence is green, hand off to the independent verifier: the `deliver` agent calls the
-   `request_agent_handoff` tool to offer a one-click handoff. On VS Code versions without that tool,
-   click the native **Hand off to read-only deliver-verifier** button, or switch to the
-   `deliver-verifier` agent in the Agent picker and paste the review prompt. The verifier runs in a
-   fresh, strictly read-only context on a different model than the implementer.
+3. Enable **`chat.agentHost.handoffs.enabled`** in VS Code Settings, then start a **new** Copilot
+   Chat session after toggling it.
+4. Select the **`deliver` custom agent** in **normal interactive mode**. **Do NOT use `Autopilot`**
+   - `Autopilot` suppresses handoff buttons and can trigger same-model subagent self-review; typing
+   `/deliver` inside `Autopilot` loads only the Skill and does not switch to the `deliver` agent's
+   `handoffs:`.
+5. Run `/deliver docs/specs/order-export.md` and watch Stage 0 (spec disambiguation) -> Stage 1
+   (failing acceptance tests annotated with AC-1..AC-4) -> Stage 2 (guarded implementation) run the
+   gates in the integrated terminal: `./node_modules/.bin/copilot-deliver verify`, the single audit
+   entry point `node scripts/audit-gate.mjs`, `./node_modules/.bin/copilot-deliver checkpoint`, and
+   then `./node_modules/.bin/copilot-deliver evidence`. Stage 3 stops with `Pending read-only
+   verifier` and never self-reports verifier `APPROVE` or runs `deliver-verifier` via a subagent or
+   inline on the implementer's model.
+6. After Stage 3 stops, hand off to `deliver-verifier` via the `request_agent_handoff` prompt, the
+   native **Hand off to read-only deliver-verifier** button, or a fresh interactive
+   `deliver-verifier` session in the Agent picker (pasting the read-only review prompt). The verifier
+   runs in a fresh, strictly read-only context on a different model than the implementer.
    **No model id is pinned for it**: this repository and `copilot-deliver init` both leave the model to
    you, because every VS Code subscription ships a different model catalog and a model your catalog does
-   not have makes the agent unselectable, so the handoff fails instead of falling back. When the handoff
-   opens, pick any model from your own catalog that differs from the implementer model - see
-   [Choosing the verifier model](#choosing-the-verifier-model). The headless runner uses
-   `runner.verifierModel` from `.copilot-deliver.json`, which must differ from
+   not have makes the agent unselectable, so the handoff fails instead of falling back. When the
+   verifier session opens, select **any available model from your own catalog that differs from the
+   implementer model** - see [Choosing the verifier model](#choosing-the-verifier-model). The headless
+   runner uses `runner.verifierModel` from `.copilot-deliver.json`, which must differ from
    `runner.implementerModel` as well; upstream rejects a verifier model equal to the implementer model.
 
-Two notes for this mode:
+Three notes for this mode:
 
+- **Do not use `Autopilot` or subagent self-review** - because `deliver-verifier.agent.md` pins no
+  model id, invoking it as a subagent or inline under `Autopilot` inherits the implementer's model
+  and silently defeats distinct-model verification (see `F14` in
+  [docs/dogfood-findings.md](./docs/dogfood-findings.md)).
 - **Do not accept the VS Code prompt migration** - this repository keeps
   `.github/prompts/deliver.prompt.md` on purpose for older VS Code versions (see
   [Do not let VS Code migrate this repository's prompts](#do-not-let-vs-code-migrate-this-repositorys-prompts)).
@@ -160,9 +169,9 @@ Two notes for this mode:
   `protected-path-modified` governance findings for `.github/`, `tests/e2e/` and friends are CODEOWNERS
   review items and are **not** a reason to stop - a legitimate delivery touches exactly those paths.
 
-This mode needs a human twice: someone must type `/deliver` once, and someone must click the handoff
-button. See the [Honest coverage boundary](#honest-coverage-boundary) for what was and was not
-exercised.
+This mode needs a human twice: someone must start the interactive `deliver` run once, and someone
+must trigger the handoff to `deliver-verifier` on a distinct model. See the
+[Honest coverage boundary](#honest-coverage-boundary) for what was and was not exercised.
 
 ## Mode 2 - local auto-runner
 
