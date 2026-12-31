@@ -2,20 +2,20 @@
 /**
  * Verify the pinned `copilot-deliver` CLI that this repository consumes.
  *
- * Upstream v0.1.1 ships a `prepare` script (`tsc -p tsconfig.build.json`), so the pinned git
+ * Upstream v0.1.2 ships a `prepare` script (`tsc -p tsconfig.build.json`), so the pinned git
  * dependency builds ITSELF during `pnpm install`. There is therefore nothing to clone and nothing
  * to build by hand, and this script never touches the network.
  *
  * The CLI is consumed as a pinned git devDependency:
  *
- *   "copilot-deliver": "github:Torres7707/copilot-deliver#bbd49f65a6d48ff1cc78e80f1a28c66ff096983a"
+ *   "copilot-deliver": "github:Torres7707/copilot-deliver#f18166ac51c7232495f437029454e71a2e264fe5"
  *
  * plus a `pnpm-workspace.yaml` `allowBuilds` entry for the resolved tarball URL, which is what
  * allows pnpm to run that prepare script for the pinned dependency.
  *
  * What this script does:
  *   - resolves the local CLI (`node_modules/.bin/copilot-deliver` and the package bin entry)
- *   - runs `--version` and requires the pinned version (0.1.1)
+ *   - runs `--version` and requires the pinned version (0.1.2)
  *   - fails loudly when the CLI is missing or reports a different version
  *
  * `--force` re-runs `pnpm install` for the pinned dependency (the only step that can rebuild it).
@@ -32,12 +32,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 /** Upstream repository the CLI is consumed from. */
 export const REPO_URL = 'https://github.com/Torres7707/copilot-deliver.git';
 
-/** The pinned upstream commit (copilot-deliver v0.1.1). */
-export const PINNED_COMMIT = 'bbd49f65a6d48ff1cc78e80f1a28c66ff096983a';
+/** The pinned upstream commit (copilot-deliver v0.1.2). */
+export const PINNED_COMMIT = 'f18166ac51c7232495f437029454e71a2e264fe5';
 export const PINNED_COMMIT_SHORT = PINNED_COMMIT.slice(0, 7);
 
 /** The upstream version this repository pins. */
-export const EXPECTED_VERSION = '0.1.1';
+export const EXPECTED_VERSION = '0.1.2';
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(SCRIPT_DIR, '..');

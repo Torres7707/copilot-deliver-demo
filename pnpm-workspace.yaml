@@ -1,6 +1,6 @@
 # pnpm 12 requires an explicit allow-list before it runs a dependency's build script.
-# copilot-deliver v0.1.1 ships a `prepare` script (tsc -p tsconfig.build.json), so the pinned
+# copilot-deliver v0.1.1+ ships a `prepare` script (tsc -p tsconfig.build.json), so the pinned
 # git dependency builds ITSELF during `pnpm install`. The key must be the resolved tarball URL
 # of the pinned commit - a bare `copilot-deliver: true` key does not match.
 allowBuilds:
-  "copilot-deliver@https://codeload.github.com/Torres7707/copilot-deliver/tar.gz/bbd49f65a6d48ff1cc78e80f1a28c66ff096983a": true
+  "copilot-deliver@https://codeload.github.com/Torres7707/copilot-deliver/tar.gz/f18166ac51c7232495f437029454e71a2e264fe5": true
