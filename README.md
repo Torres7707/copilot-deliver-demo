@@ -48,14 +48,14 @@ pnpm build && pnpm preview                      # http://localhost:4173
 
 ### The pinned CLI
 
-`copilot-deliver` is pinned at commit `79a308ef65ca77467c930dd436f119b771797be1` (`79a308e`, version
+`copilot-deliver` is pinned at commit `8321a109b476a2e4a3e2d107d35c3de2196f8876` (`79a308e`, version
 `0.1.2`) and is **not published to npm**, so `npx copilot-deliver` cannot resolve it. It is consumed as a
 git devDependency:
 
 ```json
 {
   "devDependencies": {
-    "copilot-deliver": "github:Torres7707/copilot-deliver#79a308ef65ca77467c930dd436f119b771797be1"
+    "copilot-deliver": "github:Torres7707/copilot-deliver#8321a109b476a2e4a3e2d107d35c3de2196f8876"
   }
 }
 ```
@@ -67,7 +67,7 @@ commit, a bare `copilot-deliver: true` key does not match:
 
 ```yaml
 allowBuilds:
-  "copilot-deliver@https://codeload.github.com/Torres7707/copilot-deliver/tar.gz/79a308ef65ca77467c930dd436f119b771797be1": true
+  "copilot-deliver@https://codeload.github.com/Torres7707/copilot-deliver/tar.gz/8321a109b476a2e4a3e2d107d35c3de2196f8876": true
 ```
 
 After `pnpm install` the binary is at `node_modules/.bin/copilot-deliver`. Every command in this

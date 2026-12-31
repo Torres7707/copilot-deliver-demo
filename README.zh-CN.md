@@ -45,13 +45,13 @@ pnpm build && pnpm preview                      # http://localhost:4173
 
 ### 固定版本的 CLI
 
-`copilot-deliver` 固定在提交 `79a308ef65ca77467c930dd436f119b771797be1`（短哈希 `79a308e`，版本 `0.1.2`），并且
+`copilot-deliver` 固定在提交 `8321a109b476a2e4a3e2d107d35c3de2196f8876`（短哈希 `79a308e`，版本 `0.1.2`），并且
 **没有发布到 npm**，所以 `npx copilot-deliver` 解析不到。它以 git devDependency 的方式接入：
 
 ```json
 {
   "devDependencies": {
-    "copilot-deliver": "github:Torres7707/copilot-deliver#79a308ef65ca77467c930dd436f119b771797be1"
+    "copilot-deliver": "github:Torres7707/copilot-deliver#8321a109b476a2e4a3e2d107d35c3de2196f8876"
   }
 }
 ```
@@ -62,7 +62,7 @@ URL，写成 `copilot-deliver: true` 是不匹配的：
 
 ```yaml
 allowBuilds:
-  "copilot-deliver@https://codeload.github.com/Torres7707/copilot-deliver/tar.gz/79a308ef65ca77467c930dd436f119b771797be1": true
+  "copilot-deliver@https://codeload.github.com/Torres7707/copilot-deliver/tar.gz/8321a109b476a2e4a3e2d107d35c3de2196f8876": true
 ```
 
 `pnpm install` 之后二进制位于 `node_modules/.bin/copilot-deliver`。本文所有命令都写成

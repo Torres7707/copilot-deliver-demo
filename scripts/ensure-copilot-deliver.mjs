@@ -8,7 +8,7 @@
  *
  * The CLI is consumed as a pinned git devDependency:
  *
- *   "copilot-deliver": "github:Torres7707/copilot-deliver#79a308ef65ca77467c930dd436f119b771797be1"
+ *   "copilot-deliver": "github:Torres7707/copilot-deliver#8321a109b476a2e4a3e2d107d35c3de2196f8876"
  *
  * plus a `pnpm-workspace.yaml` `allowBuilds` entry for the resolved tarball URL, which is what
  * allows pnpm to run that prepare script for the pinned dependency.
@@ -33,7 +33,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 export const REPO_URL = 'https://github.com/Torres7707/copilot-deliver.git';
 
 /** The pinned upstream commit (copilot-deliver v0.1.2). */
-export const PINNED_COMMIT = '79a308ef65ca77467c930dd436f119b771797be1';
+export const PINNED_COMMIT = '8321a109b476a2e4a3e2d107d35c3de2196f8876';
 export const PINNED_COMMIT_SHORT = PINNED_COMMIT.slice(0, 7);
 
 /** The upstream version this repository pins. */
