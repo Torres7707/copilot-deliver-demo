@@ -15,7 +15,7 @@ Default posture: **escalate only on blocker**.
 
 ## CLI invocation
 
-`copilot-deliver` is a pinned git devDependency (v0.1.2, commit `78a70af8f54b6417ed570bf628131b2e5098fc07`)
+`copilot-deliver` is a pinned git devDependency (v0.1.2, commit `4f19c3dc985971bc034734f8665814b06ffc8807`)
 that builds itself during `pnpm install`. Use `./node_modules/.bin/copilot-deliver` (fall back to
 `pnpm exec copilot-deliver`) for every CLI call below. Do not create a second wrapper script.
 
@@ -24,10 +24,12 @@ that builds itself during `pnpm install`. Use `./node_modules/.bin/copilot-deliv
 2. Generate a short run ID (for example `feat-YYYYMMDD`) and record Stage 0 status:
    `./node_modules/.bin/copilot-deliver checkpoint --run <runId> --stage 0 --status clear --summary "<summary>" --spec <specPath>`
 3. Ask the user ONLY if there is a genuine blocking ambiguity or frozen-contract conflict.
+4. When starting on `main`, create a delivery branch from the current `HEAD` with `git switch -c feat/<slug>` (or `--create` / `--create=feat/<slug>`) or `git checkout -b feat/<slug>` (optional `-q` / `--quiet`). Switching to an existing branch, passing a start-point, force/orphan/restore flags, or restoring files remains blocked by `preToolUse`.
 
 ## Stage 1: Failing Acceptance Tests
 1. Follow `.github/skills/deliver-implement-guard/SKILL.md` to write failing tests annotated with every `AC-N` ID.
-2. Record completion:
+2. Newly created `tests/e2e/` test files for the current delivery (absent on the delivery base ref) support iterative editing (`edit`, `edit_file`, `write_file`, and non-delete `apply_patch` updates) during development, and `git add --dry-run` / `-n` can probe a new `tests/e2e/` test path before it exists on disk (create the file on disk before a real `git add <path>`). Baseline existing tests under `tests/e2e/` and all deletions, renames/moves, non-test files, and symlinks remain strictly blocked.
+3. Record completion:
    `./node_modules/.bin/copilot-deliver checkpoint --run <runId> --stage 1 --status done --summary "<tests added>" --spec <specPath>`
 
 ## Stage 2: Guarded Implementation & Repair Loop
@@ -83,6 +85,11 @@ that builds itself during `pnpm install`. Use `./node_modules/.bin/copilot-deliv
      the user to click the **Hand off to read-only deliver-verifier** button or open a fresh
      interactive `deliver-verifier` session in the Agent picker on a distinct model from their own
      catalog and paste that review prompt.
+
+## Diagnostic logs
+- Unified redacted JSONL logs: `.copilot-deliver/logs/cli.jsonl`, `.copilot-deliver/logs/errors.jsonl`, and `.copilot-deliver/hooks/pre-tool.jsonl` (auto-enabled when `.copilot-deliver.json` or `.copilot-deliver/` exists; opt out globally with `COPILOT_DELIVER_LOG=0`/`false`, hook-only opt-out with `COPILOT_DELIVER_HOOK_LOG=0`/`false`; 5 MB rotation).
+- Optional `COPILOT_DELIVER_DENY_WEBHOOK`: off by default; when set to an `http://` or `https://` endpoint, POSTs sanitized deny records with a 1.5s timeout; failures are silently isolated and never alter hook decisions or exit codes.
+- `./node_modules/.bin/copilot-deliver logs` (flags: `--errors`, `--hooks`, `--json`, `--export`, `-o, --output`): `--export` outputs a redacted, `~/`-anonymized GitHub-Issue-ready Markdown diagnostic report; `--output` / `-o` / `--cwd` cannot target protected paths.
 
 ## Redlines
 - Never weaken tests, lint rules, TypeScript config, or retry settings.
