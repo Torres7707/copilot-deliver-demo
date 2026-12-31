@@ -128,6 +128,20 @@ screenshots bound to the commit by sha256. The generated table's last column leg
 _Pending read-only verifier_: the independent Stage 3 verifier is a separate step that was never run
 here (see the coverage boundary below).
 
+## From a PM request to a spec (`grill-spec`)
+
+Before running `/deliver`, use the repository skill `grill-spec`
+(`.github/skills/grill-spec/SKILL.md`) to turn a PM or user natural-language request into a
+confirmed spec:
+
+`PM request -> grill-spec -> user-approved spec -> /deliver`
+
+`grill-spec` models dependent decisions as a design tree and works in frontier rounds with
+numbered questions and recommended answers, investigating repository and contract facts itself.
+It presents a complete `docs/specs/_template.md`-shaped draft and writes to `docs/specs/` only
+after explicit user approval; `/deliver` Stage 0 (`deliver-spec-seams`) then reviews the written
+spec for completeness.
+
 ## Mode 1 - try it in VS Code Agent UI (about 5 minutes)
 
 1. Open the repository in VS Code (1.151+).
@@ -283,7 +297,7 @@ docs/feature-map.md               features, routes, contract type, coverage
 docs/dogfood-findings.md          the authoritative findings list and coverage boundary
 .github/agents/                   deliver orchestrator + read-only deliver-verifier
 .github/prompts/                  deliver.prompt.md - kept on purpose for older VS Code versions
-.github/skills/                   deliver (VS Code 1.151+) plus the three delivery skills
+.github/skills/                   deliver (VS Code 1.151+), the three delivery skills, and grill-spec
 .github/hooks/hooks.json          preToolUse guard + stop signal, local-first binary resolution
 .github/workflows/ci.yml          doctor, verify, audit-gate, evidence, verify-evidence, artifact upload
 pnpm-workspace.yaml               pnpm allow-list so the pinned CLI builds itself on install

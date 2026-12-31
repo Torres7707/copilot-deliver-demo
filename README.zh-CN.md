@@ -118,6 +118,14 @@ VS Code 1.151+ 打开仓库时会提示把 `.github/prompts/*.prompt.md` 迁移�
 生成表格的最后一列如实写着 _Pending read-only verifier_：独立的 Stage 3 验证器是另一个步骤，在这里从未运行
 （见下文"诚实的覆盖边界"）。
 
+## 从 PM 需求到 spec（`grill-spec`）
+
+运行 `/deliver` 前，可以用仓库里的 `grill-spec` skill（`.github/skills/grill-spec/SKILL.md`）把 PM 或用户的自然语言需求变成一份已确认的 spec：
+
+`PM request -> grill-spec -> user-approved spec -> /deliver`
+
+`grill-spec` 把相互依赖的决策建模成设计树，按前沿问题分轮提问、编号并给出推荐答案，环境与代码事实自行调查。它先给出完整的、符合 `docs/specs/_template.md` 的草稿，只有在用户明确批准后才写入 `docs/specs/`；随后由 `/deliver` Stage 0（`deliver-spec-seams`）对已写入的 spec 做完整性审查。
+
 ## 方式一 — 在 VS Code Agent UI 里试（约 5 分钟）
 
 1. 用 VS Code（1.151+）打开仓库。
@@ -264,7 +272,7 @@ docs/feature-map.md               功能、路由、契约类型、覆盖情况
 docs/dogfood-findings.md          权威的发现清单与覆盖边界
 .github/agents/                   deliver 编排 agent + 只读 deliver-verifier
 .github/prompts/                  deliver.prompt.md —— 刻意保留，兼容旧版 VS Code
-.github/skills/                   deliver（VS Code 1.151+）以及另外三个交付 skill
+.github/skills/                   deliver（VS Code 1.151+）、三个交付 skill 以及 grill-spec
 .github/hooks/hooks.json          preToolUse 守卫 + stop 信号，优先解析本地二进制
 .github/workflows/ci.yml          doctor、verify、audit-gate、evidence、verify-evidence、artifact 上传
 pnpm-workspace.yaml               pnpm 允许列表，让固定版本的 CLI 在安装时自己构建

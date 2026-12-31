@@ -24,6 +24,7 @@ that builds itself during `pnpm install`. Use `./node_modules/.bin/copilot-deliv
 2. Generate a short run ID (for example `feat-YYYYMMDD`) and record Stage 0 status:
    `./node_modules/.bin/copilot-deliver checkpoint --run <runId> --stage 0 --status clear --summary "<summary>" --spec <specPath>`
 3. Ask the user ONLY if there is a genuine blocking ambiguity or frozen-contract conflict.
+   During spec drafting, when no spec exists yet, use `.github/skills/grill-spec/SKILL.md` to turn a natural-language request into an approved spec without altering the Stage 0 flow above.
 4. When starting on `main`, create a delivery branch from the current `HEAD` with `git switch -c feat/<slug>` (or `--create` / `--create=feat/<slug>`) or `git checkout -b feat/<slug>` (optional `-q` / `--quiet`). Switching to an existing branch, passing a start-point, force/orphan/restore flags, or restoring files remains blocked by `preToolUse`.
 
 ## Stage 1: Failing Acceptance Tests
