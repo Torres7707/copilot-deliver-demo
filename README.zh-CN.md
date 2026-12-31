@@ -293,10 +293,11 @@ pnpm-workspace.yaml               pnpm 允许列表，让固定版本的 CLI 在
 
 - `pnpm install` 与 `pnpm install --frozen-lockfile`：固定版本的 git devDependency 自己构建自己，并落到 `node_modules/.bin`。
 - `ensure-copilot-deliver.mjs --json`：`ok: true`，`version: "0.1.2"`，`commitShort: "f18166a"`。
-- `doctor --json`：`ok: true`，10 个 pass / 4 个 warn（`branch-protection`、`unit-evidence` 缺少 `reportCommand`、`runner-models` 默认留空，以及 `node-path` 在 `fnm` 非标准 POSIX 目录下的提示）/ 0 个 fail / 0 个 skip；三种交付模式均为 `ready: true`；`codeowners pass`。
+- `doctor --json`：`ok: true`（0 个 fail），`vscode-ui` 报告 `ready: true`，`codeowners` 通过，且 v0.1.2 新增的 `runner-models`、`unit-evidence` 与 `node-path` 检查生效（默认留空时 `runner-models` 给出告警；`node` 位于非标准 POSIX 目录如版本管理器路径时 `node-path` 给出告警）。
 - `verify --json`：6/6 段全绿（`apiGen`、`typecheck`、`lint`、`test` 42/42、`build`、`e2e` 16/16，对着构建产物预览服务器实跑），`src/api/generated` 无漂移。
 - `audit-gate`：PASS（退出 0）——0 条反作弊发现、7 条治理发现（`.copilot-deliver.json`、`.github/`、`scripts/verify.sh` 的 `protected-path-modified`）交给 CODEOWNERS 评审。
 - `hook-pre-tool` `toolArgs` 冒烟校验：读取 `.env` 退出 2，输出 `permissionDecision: "deny"` 且 `stderr` 非空；读取 `README.md` 退出 0，输出 `permissionDecision: "allow"` 且 `stderr` 为空。
+- `evidence` 与 `verify-evidence`：5/5 AC VERIFIED，`failed: 0`、`unverified: 0`，`commitSha` 与 `HEAD` 一致，且 16/16 张截图的 sha256 哈希由磁盘文件重新算得。
 - 更早的 v0.1.1（`bbd49f6`）验证记录（见 [docs/dogfood-findings.md](./docs/dogfood-findings.md)）同时证明了 `run --driver mock` 可跑完（F5）、空目录 `init` 拒执行（F4）、占位 CODEOWNERS 告警（F7）、临时反作弊探针（`test.skip` 与手改生成产物）可失败关闭，以及 `demo/cheat-pr` 上四种作弊手法全部被抓到。
 
 **没有验证的部分：**
@@ -306,7 +307,7 @@ pnpm-workspace.yaml               pnpm 允许列表，让固定版本的 CLI 在
   每一个 `.github/` 资产也都能解析，但这里没有人点过交接。
 - **`vscode-agent` driver。** `code` 在 PATH 上，`doctor` 也报告该模式就绪，但没有用真实的 `code chat` driver 执行过
   `copilot-deliver run`。只跑过 `--driver mock`。
-- **真实的 `copilot` CLI。** 未安装；`doctor` 报 `skip`。`--driver copilot-cli` 未测试。
+- **真实的 `copilot` CLI。** 尚未在本仓库端到端实跑 `--driver copilot-cli`。
 - **独立的 Stage 3 验证器。** 没有跑过跨模型的只读验证器 agent，所以证据表的验证者列仍然写着 "Pending"。
 - **分支保护 / GitHub Rulesets。** `doctor` 警告 `main` 没有保护。CI 工作流只是 PR 分支上的检查；真正的强制执行需要
   Rulesets 加上对 `.github/`、`scripts/verify.sh`、`.copilot-deliver.json` 的 CODEOWNERS 评审。

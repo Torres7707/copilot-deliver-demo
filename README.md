@@ -312,10 +312,11 @@ Verified for real, against the real binary at `f18166a` (v0.1.2), in this reposi
 
 - `pnpm install` and `pnpm install --frozen-lockfile`: the pinned git devDependency builds itself and lands in `node_modules/.bin`.
 - `ensure-copilot-deliver.mjs --json`: `ok: true`, `version: "0.1.2"`, `commitShort: "f18166a"`.
-- `doctor --json`: `ok: true`, 10 pass / 4 warn (`branch-protection`, `unit-evidence` missing `reportCommand`, `runner-models` unconfigured by default, and `node-path` non-standard POSIX directory under `fnm`) / 0 fail / 0 skip; all three delivery modes report `ready: true`; `codeowners pass`.
+- `doctor --json`: `ok: true` (0 failures), `vscode-ui` reports `ready: true`, `codeowners` passes, and the v0.1.2 `runner-models`, `unit-evidence`, and `node-path` checks are active (`runner-models` warns when blank by default; `node-path` warns when `node` lives outside standard POSIX system directories such as version-manager shims).
 - `verify --json`: 6/6 stages green (`apiGen`, `typecheck`, `lint`, `test` 42/42, `build`, `e2e` 16/16 against a built preview server), with zero drift in `src/api/generated`.
 - `audit-gate`: PASS (exit 0) - 0 anti-cheat findings, 7 governance findings (`protected-path-modified` on `.copilot-deliver.json`, `.github/`, and `scripts/verify.sh`) reported for CODEOWNERS review.
 - `hook-pre-tool` smoke check with `toolArgs`: `read_file` targeting `.env` exits 2 with `permissionDecision: "deny"` and a non-empty `stderr` reason; `read_file` targeting `README.md` exits 0 with `permissionDecision: "allow"` and empty `stderr`.
+- `evidence` and `verify-evidence`: 5/5 AC VERIFIED, `failed: 0`, `unverified: 0`, `commitSha` matches `HEAD`, and 16/16 screenshot sha256 hashes re-verified from disk.
 - Earlier v0.1.1 (`bbd49f6`) checks (detailed in [docs/dogfood-findings.md](./docs/dogfood-findings.md)) also proved `run --driver mock` completes (F5), `init` refuses empty directories (F4), `doctor` warns on placeholder CODEOWNERS (F7), temporary anti-cheat probes (`test.skip` and generated-artifact edits) fail closed, and all four cheat classes on `demo/cheat-pr` are caught.
 
 **Not verified:**
@@ -327,7 +328,7 @@ Verified for real, against the real binary at `f18166a` (v0.1.2), in this reposi
 - **The `vscode-agent` driver.** `code` is on PATH and `doctor` reports the mode ready, but no
   `copilot-deliver run` was executed with the real `code chat` driver in this repository. Only
   `--driver mock` was exercised.
-- **The real `copilot` CLI.** Not installed; `doctor` reports `skip`. `--driver copilot-cli` is untested.
+- **The real `copilot` CLI.** `--driver copilot-cli` has not been executed end to end in this repository.
 - **The independent Stage 3 verifier.** No cross-model read-only verifier agent was run, so the evidence
   table's verifier column still reads "Pending".
 - **Branch protection / GitHub Rulesets.** `doctor` warns that `main` is unprotected. The CI
