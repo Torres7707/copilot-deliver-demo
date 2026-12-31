@@ -229,8 +229,8 @@ importers:
         specifier: ^6.4.0
         version: 6.4.0(vite@8.4.6(@types/node@22.20.8))
       copilot-deliver:
-        specifier: github:Torres7707/copilot-deliver#8321a109b476a2e4a3e2d107d35c3de2196f8876
-        version: https://codeload.github.com/Torres7707/copilot-deliver/tar.gz/8321a109b476a2e4a3e2d107d35c3de2196f8876
+        specifier: github:Torres7707/copilot-deliver#78a70af8f54b6417ed570bf628131b2e5098fc07
+        version: https://codeload.github.com/Torres7707/copilot-deliver/tar.gz/78a70af8f54b6417ed570bf628131b2e5098fc07
       eslint:
         specifier: ^9.39.5
         version: 9.39.5(supports-color@10.2.2)
@@ -829,8 +829,8 @@ packages:
     resolution: {integrity: sha512-SL0cVuEdETEp7pN0FuZb01toc3vnODEfVUCooxG1SJN0yIirh7JMb9X9bvfCFf0vzzbT68RdbKDHYTiWy7a7iw==}
     engines: {node: '>=22'}
 
-  copilot-deliver@https://codeload.github.com/Torres7707/copilot-deliver/tar.gz/8321a109b476a2e4a3e2d107d35c3de2196f8876:
-    resolution: {gitHosted: true, integrity: sha512-UEhF2R28dl0n71SEbPjckFnFXPsARgkzWiEw7JiYuJW7Qd+hWLP1yuL85YDDXnCvQ4IrQiVNphkQ1dLdTQhCng==, tarball: https://codeload.github.com/Torres7707/copilot-deliver/tar.gz/8321a109b476a2e4a3e2d107d35c3de2196f8876}
+  copilot-deliver@https://codeload.github.com/Torres7707/copilot-deliver/tar.gz/78a70af8f54b6417ed570bf628131b2e5098fc07:
+    resolution: {gitHosted: true, integrity: sha512-ZSE6L4dmiR1bN0gS4ToxqnRZgYpk40CvwmChXTnPsE+sn8+zd/+MY6C4KFgS98nrjI2gn4TMlxJUFwPSP0fGmw==, tarball: https://codeload.github.com/Torres7707/copilot-deliver/tar.gz/78a70af8f54b6417ed570bf628131b2e5098fc07}
     version: 0.1.2
     engines: {node: '>=22.0.0'}
     hasBin: true
@@ -2177,7 +2177,7 @@ snapshots:
 
   cookie@2.0.2: {}
 
-  copilot-deliver@https://codeload.github.com/Torres7707/copilot-deliver/tar.gz/8321a109b476a2e4a3e2d107d35c3de2196f8876:
+  copilot-deliver@https://codeload.github.com/Torres7707/copilot-deliver/tar.gz/78a70af8f54b6417ed570bf628131b2e5098fc07:
     dependencies:
       '@types/node': 22.20.8
       commander: 13.1.0
