@@ -266,6 +266,16 @@ runtimes - and moves the distinct-model guarantee to `runner.verifierModel` plus
   `checkpoint --summary "...;..."` allow, `2>&1; echo "exit=$?"` allow, `view` allow/deny,
   and `$(rm -rf .github/hooks)` deny.
 
+## F17 — MAJOR: `hook-pre-tool` falsely blocked pure read-only commands that mention a protected path
+
+**Severity: major (blocks legitimate inspection during live VS Code Copilot sessions).**
+
+- **Symptom:** Live VS Code dogfooding showed `hook-pre-tool` denying two pure read-only commands while reading the protected file `tests/e2e/orders-console.spec.ts`:
+  - `git show feat/order-export-csv:tests/e2e/orders-console.spec.ts | sed -n '251,570p'` -> `Blocked piping protected path output into unsafe command "sed".`
+  - `git show feat/order-export-csv:tests/e2e/orders-console.spec.ts > /tmp/export-e2e.txt && wc -l /tmp/export-e2e.txt` -> `Blocked shell command referencing protected path tests/e2e/orders-console.spec.ts (matched "tests/e2e/") due to redirection, substitution, grouping, or unsafe environment variable.`
+- **Root cause:** the guard treated "a protected path appears anywhere in the command" as a denial trigger and only whitelisted a few read contexts. `sed` was not in the read-only pipe allow-list, and any redirect on a segment that mentioned a protected path was rejected, so writing the read output to `/tmp` looked like a protected-path mutation.
+- **Resolution:** Fixed upstream in `copilot-deliver` PR #12 (`79a308e`, v0.1.2), which classifies every shell segment as read-only or mutating. Read-only git reads (`show`, `cat-file`, `blame`, `log -p`, `diff`), read-only filters (`sed` without `-i`, `awk`, `head`, `tail`, `grep`, `wc`, `cut`, `less`, `cat`, `column`, `nl`, `od`, `xxd`, `tr`, `sort`, `uniq`, `diff`, `comm`, `jq`, `python -c` printing only) and redirects that resolve outside the repository are allowed, while every mutation into the repository or into a protected path stays denied (`sed -i`, `tee`/`cp`/`mv`/`rm`/`chmod`/`patch` writing into the repository, any redirect into the repository or into a protected path, and the mutating `git` subcommands `checkout`, `restore`, `switch`, `reset`, `clean`, `apply`). Consumed here by updating the pinned commit to `79a308e` and re-verifying both screenshot commands allow (exit 0, empty stderr) while `sed -i`, `tee`, `cp`, `rm`, `chmod` and the mutating `git` subcommands still deny (exit 2).
+
 ## F10 — Tooling friction encountered while integrating (not copilot-deliver bugs)
 
 - `pnpm run preview -- --host 127.0.0.1` silently drops the flags (pnpm passes them as positional args to
