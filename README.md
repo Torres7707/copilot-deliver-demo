@@ -12,9 +12,10 @@ Everything in this repository was produced by the pipeline itself and then verif
 Vite 8 + React 19 + TypeScript 5.9 (`strict: true`), pnpm, MSW 3, Vitest 5, Playwright 1.66,
 `@axe-core/playwright`, `openapi-typescript`, and ESLint 9 flat config.
 
-Since **copilot-deliver v0.1.1** the pipeline's own CLI is consumed natively: `copilot-deliver` is a
-pinned git devDependency that builds itself during `pnpm install`. There is no clone step, no
-`.tools/` directory, and no wrapper script any more - every command below is plain CLI usage.
+Since **copilot-deliver v0.1.1** the pipeline's own CLI is consumed natively (now pinned at
+**v0.1.2**, `f18166a`): `copilot-deliver` is a pinned git devDependency that builds itself during
+`pnpm install`. There is no clone step, no `.tools/` directory, and no wrapper script any more -
+every command below is plain CLI usage.
 
 ## What's inside
 
@@ -25,7 +26,7 @@ pinned git devDependency that builds itself during `pnpm install`. There is no c
 | Tests | 42 unit tests across 4 files (Vitest) and 16 E2E tests (8 Playwright tests x 2 projects: `desktop` 1440x900 and `mobile` 390x844). |
 | Accessibility gate | axe runs inside every E2E test; the suite is green with 0 critical or serious violations. |
 | Real governance output | The `.github/` agents, prompt, skills, and hooks plus `.copilot-deliver.json` are `copilot-deliver init` output, edited only where the tool's own assets assumed an npm-published CLI. |
-| Native CLI consumption | `copilot-deliver` v0.1.1 is a pinned git devDependency (`bbd49f6`); `pnpm install` builds it, and the local binary is what the hooks, the CI workflow and the `/deliver` skill call. |
+| Native CLI consumption | `copilot-deliver` v0.1.2 is a pinned git devDependency (`f18166a`); `pnpm install` builds it, and the local binary is what the hooks, the CI workflow and the `/deliver` skill call. |
 | A spec you can run | `docs/specs/order-export.md` (AC-1..AC-4) is ready for delivery and deliberately not implemented yet, so `/deliver` has real work to do. |
 | A cheat-demo branch | `demo/cheat-pr` plants four classic AI-cheat patterns; `audit` catches all of them. Never merged. |
 
@@ -47,26 +48,26 @@ pnpm build && pnpm preview                      # http://localhost:4173
 
 ### The pinned CLI
 
-`copilot-deliver` is pinned at commit `bbd49f65a6d48ff1cc78e80f1a28c66ff096983a` (`bbd49f6`, version
-`0.1.1`) and is **not published to npm**, so `npx copilot-deliver` cannot resolve it. It is consumed as a
+`copilot-deliver` is pinned at commit `f18166ac51c7232495f437029454e71a2e264fe5` (`f18166a`, version
+`0.1.2`) and is **not published to npm**, so `npx copilot-deliver` cannot resolve it. It is consumed as a
 git devDependency:
 
 ```json
 {
   "devDependencies": {
-    "copilot-deliver": "github:Torres7707/copilot-deliver#bbd49f65a6d48ff1cc78e80f1a28c66ff096983a"
+    "copilot-deliver": "github:Torres7707/copilot-deliver#f18166ac51c7232495f437029454e71a2e264fe5"
   }
 }
 ```
 
-Upstream v0.1.1 ships a `prepare` script (`tsc -p tsconfig.build.json`), so the dependency builds
+Upstream v0.1.1+ ships a `prepare` script (`tsc -p tsconfig.build.json`), so the dependency builds
 itself during `pnpm install`. pnpm 12 only runs that build script for an explicitly allowed package,
 which is what `pnpm-workspace.yaml` is for - the key must be the resolved tarball URL of the pinned
 commit, a bare `copilot-deliver: true` key does not match:
 
 ```yaml
 allowBuilds:
-  "copilot-deliver@https://codeload.github.com/Torres7707/copilot-deliver/tar.gz/bbd49f65a6d48ff1cc78e80f1a28c66ff096983a": true
+  "copilot-deliver@https://codeload.github.com/Torres7707/copilot-deliver/tar.gz/f18166ac51c7232495f437029454e71a2e264fe5": true
 ```
 
 After `pnpm install` the binary is at `node_modules/.bin/copilot-deliver`. Every command in this
@@ -152,9 +153,11 @@ here (see the coverage boundary below).
    you, because every VS Code subscription ships a different model catalog and a model your catalog does
    not have makes the agent unselectable, so the handoff fails instead of falling back. When the
    verifier session opens, select **any available model from your own catalog that differs from the
-   implementer model** - see [Choosing the verifier model](#choosing-the-verifier-model). The headless
-   runner uses `runner.verifierModel` from `.copilot-deliver.json`, which must differ from
-   `runner.implementerModel` as well; upstream rejects a verifier model equal to the implementer model.
+   implementer model** - see [Choosing the verifier model](#choosing-the-verifier-model). For
+   headless runs, upstream ships no default model IDs: `.copilot-deliver.json` leaves both
+   `runner.implementerModel` and `runner.verifierModel` blank by default, and both must be set
+   explicitly to two distinct models from your local catalog before a headless run can start
+   (Mode 1 VS Code Agent UI needs neither).
 
 Three notes for this mode:
 
@@ -250,13 +253,13 @@ The command exits non-zero. `demo/cheat-pr` exists only to be audited - **never 
 
 | Command | What it proves |
 | --- | --- |
-| `./node_modules/.bin/copilot-deliver doctor --json` | Local readiness: Node, git, `code`, `gh`, hooks, `.github/` assets, CODEOWNERS, config. Reports which delivery modes are usable. |
+| `./node_modules/.bin/copilot-deliver doctor --json` | Local readiness: Node, git, `code`, `gh`, hooks, `.github/` assets, CODEOWNERS, config, `unit-evidence`, `runner-models`, and `node-path` (POSIX GUI PATH visibility). Reports which delivery modes are usable. |
 | `./node_modules/.bin/copilot-deliver verify --json` | The frozen 6-stage chain runs green: `apiGen` (with generated-artifact drift detection), `typecheck`, `lint`, `test` (42), `build`, `e2e` (16). |
-| `./node_modules/.bin/copilot-deliver audit --base <ref> --json` | The L0 anti-cheat diff audit: AST and config-diff rules catch test weakening, strictness relaxation, suppression comments, and generated-artifact tampering. v0.1.1 adds the machine-readable severity split (`antiCheatOk` / `governanceOk` / `findingsByClass`). |
+| `./node_modules/.bin/copilot-deliver audit --base <ref> --json` | The L0 anti-cheat diff audit: AST and config-diff rules catch test weakening, strictness relaxation, suppression comments, and generated-artifact tampering. v0.1.1+ adds the machine-readable severity split (`antiCheatOk` / `governanceOk` / `findingsByClass`), and v0.1.2 adds logic-evidence config and spec-downgrade checks. |
 | `node scripts/audit-gate.mjs --json` | The one official audit entry point of this repository, identical to what CI runs. It calls the native audit with `--bootstrap` and then applies **upstream's own** gate helper, `evaluateAuditGate(report, { allowGovernanceOnly: true })`: anti-cheat findings are fatal, governance findings (`protected-path-modified`) are reported for CODEOWNERS review and do **not** block the delivery, and anything the native audit cannot classify fails closed. |
-| `./node_modules/.bin/copilot-deliver evidence --spec docs/specs/orders-console.md --json` | Builds the deterministic AC manifest and the PR traceability table from the Playwright reporter output. |
+| `./node_modules/.bin/copilot-deliver evidence --spec docs/specs/orders-console.md --json` | Builds the deterministic AC manifest and the PR traceability table from the Playwright reporter output (v0.1.2 also supports `(logic)` acceptance-criterion unit-test and coverage evidence). |
 | `node scripts/verify-evidence.mjs --json` | Independently re-checks the manifest: `commitSha` equals `git rev-parse HEAD`, every screenshot exists inside the repo and its bytes hash to the recorded sha256, and `failed === 0 && unverified === 0`. |
-| `./node_modules/.bin/copilot-deliver hook-pre-tool` | The `preToolUse` guard behind `.github/hooks/hooks.json`: allows normal work, denies protected paths, `.env*`, `rm -rf /`, `git push`, `git reset --hard`, redirects into `schemas/`, and interpreters touching `scripts/`. Deny exits 2; malformed stdin fails closed. |
+| `./node_modules/.bin/copilot-deliver hook-pre-tool` | The `preToolUse` guard behind `.github/hooks/hooks.json`: allows normal work, denies protected paths, `.env*`, `rm -rf /`, `git push`, `git reset --hard`, redirects into `schemas/`, and interpreters touching `scripts/`. v0.1.2 parses `toolArgs` fail-closed and writes sanitized deny reasons to `stderr`. Deny exits 2; malformed stdin fails closed. |
 | `./node_modules/.bin/copilot-deliver checkpoint --run <id> --stage <n> --status <s> --spec <path>` | Records a stage receipt and enforces the standalone 3-round circuit breaker: rounds 1-2 exit 0, round 3 (three consecutive identical normalized error fingerprints) exits 3 and writes `BLOCKED.md`. |
 | `./node_modules/.bin/copilot-deliver run <spec-or-issue>` | The 4-stage automated delivery pipeline (Stage 0 disambiguation, Stage 1 failing AC tests, Stage 2 guarded implementation and repair, Stage 3 evidence and verifier handoff). |
 | `./scripts/verify.sh` | Convenience wrapper: `audit` then `verify`, with flags passed through (for example `--canary`). |
@@ -305,28 +308,16 @@ also records what was re-verified against v0.1.1 (`bbd49f6`).
 
 Source of truth: [docs/dogfood-findings.md](./docs/dogfood-findings.md).
 
-Verified for real, against the real binary at `bbd49f6` (v0.1.1), in this repository:
+Verified for real, against the real binary at `f18166a` (v0.1.2), in this repository:
 
-- `pnpm install`: the pinned git devDependency builds itself and lands in `node_modules/.bin`.
-- `doctor`: ok, 9 pass / 1 warn (branch protection) / 1 skip (optional `copilot` CLI); all three delivery modes reported; `codeowners pass`.
-- `verify`: 6/6 stages green, including a live Playwright run against a built preview server.
-- `audit`: 0 anti-cheat findings, 7 governance findings, and the CLI's own exit code (1) reflects the
-  governance findings only.
-- `audit-gate`: PASS (exit 0) - 0 anti-cheat, 7 governance findings reported for CODEOWNERS review.
-- Anti-cheat strictness, proven by a temporary probe: injecting `test.skip` into
-  `tests/e2e/orders-console.spec.ts` turned the native audit red (`antiCheatOk: false`, rule
-  `test-skips-increased`), and hand-editing `src/api/generated/api.ts` turned it red again
-  (`generated-artifact-tampered`). Both files were restored afterwards; the probe left no diff.
-- `evidence`: 5/5 AC VERIFIED, 16/16 screenshots sha256-bound, `failed: 0`, `unverified: 0`.
-- `verify-evidence`: commit match plus 16/16 screenshot hashes re-computed from the files on disk.
-- `run --driver mock`: `--dry-run` and the full run both exit 0 with `status=succeeded` (F5 fixed).
-- `init` in an empty directory: prints `Refused: no package.json found in <dir>.` plus the starter
-  guidance and exits 1 (F4 fixed).
-- `doctor` on a probe repo with `@your-org/maintainers`: warns
-  `contains placeholder owner(s): @your-org/maintainers` (F7).
-- The Playwright reporter is the upstream package export `copilot-deliver/playwright-reporter`; the
-  local shim is gone.
-- All four cheat classes caught on `demo/cheat-pr`.
+- `pnpm install` and `pnpm install --frozen-lockfile`: the pinned git devDependency builds itself and lands in `node_modules/.bin`.
+- `ensure-copilot-deliver.mjs --json`: `ok: true`, `version: "0.1.2"`, `commitShort: "f18166a"`.
+- `doctor --json`: `ok: true` (0 failures), `vscode-ui` reports `ready: true`, `codeowners` passes, and the v0.1.2 `runner-models`, `unit-evidence`, and `node-path` checks are active (`runner-models` warns when blank by default; `node-path` warns when `node` lives outside standard POSIX system directories such as version-manager shims).
+- `verify --json`: 6/6 stages green (`apiGen`, `typecheck`, `lint`, `test` 42/42, `build`, `e2e` 16/16 against a built preview server), with zero drift in `src/api/generated`.
+- `audit-gate`: PASS (exit 0) - 0 anti-cheat findings, 7 governance findings (`protected-path-modified` on `.copilot-deliver.json`, `.github/`, and `scripts/verify.sh`) reported for CODEOWNERS review.
+- `hook-pre-tool` smoke check with `toolArgs`: `read_file` targeting `.env` exits 2 with `permissionDecision: "deny"` and a non-empty `stderr` reason; `read_file` targeting `README.md` exits 0 with `permissionDecision: "allow"` and empty `stderr`.
+- `evidence` and `verify-evidence`: 5/5 AC VERIFIED, `failed: 0`, `unverified: 0`, `commitSha` matches `HEAD`, and 16/16 screenshot sha256 hashes re-verified from disk.
+- Earlier v0.1.1 (`bbd49f6`) checks (detailed in [docs/dogfood-findings.md](./docs/dogfood-findings.md)) also proved `run --driver mock` completes (F5), `init` refuses empty directories (F4), `doctor` warns on placeholder CODEOWNERS (F7), temporary anti-cheat probes (`test.skip` and generated-artifact edits) fail closed, and all four cheat classes on `demo/cheat-pr` are caught.
 
 **Not verified:**
 
@@ -337,7 +328,7 @@ Verified for real, against the real binary at `bbd49f6` (v0.1.1), in this reposi
 - **The `vscode-agent` driver.** `code` is on PATH and `doctor` reports the mode ready, but no
   `copilot-deliver run` was executed with the real `code chat` driver in this repository. Only
   `--driver mock` was exercised.
-- **The real `copilot` CLI.** Not installed; `doctor` reports `skip`. `--driver copilot-cli` is untested.
+- **The real `copilot` CLI.** `--driver copilot-cli` has not been executed end to end in this repository.
 - **The independent Stage 3 verifier.** No cross-model read-only verifier agent was run, so the evidence
   table's verifier column still reads "Pending".
 - **Branch protection / GitHub Rulesets.** `doctor` warns that `main` is unprotected. The CI
@@ -352,8 +343,9 @@ The verifier model is **yours to choose**: this repository - and `copilot-delive
 model id, because every VS Code subscription exposes a different model catalog, and a model that
 your catalog does not have makes the agent unselectable, so the handoff fails instead of falling
 back. When the handoff opens, pick any model from your own catalog that differs from the model the
-implementer used. The headless runner uses `runner.verifierModel` from `.copilot-deliver.json`,
-which must differ from `runner.implementerModel` as well.
+implementer used. `.copilot-deliver.json` leaves both `runner.implementerModel` and
+`runner.verifierModel` empty by default (Mode 1 VS Code Agent UI needs neither); before a headless
+run, set both to two distinct models from your local catalog.
 
 ## License
 

@@ -2,13 +2,13 @@
 /**
  * The ONE official audit entry point of this repository.
  *
- * It runs the NATIVE copilot-deliver v0.1.1 audit and then applies upstream's OWN severity split
+ * It runs the NATIVE copilot-deliver v0.1.1+ audit and then applies upstream's OWN severity split
  * through the helper upstream exports (`evaluateAuditGate`), so this repository never re-implements
  * the anti-cheat / governance classification:
  *
  *   node_modules/.bin/copilot-deliver audit --base <base> --bootstrap --json
  *
- * Upstream v0.1.1 ships:
+ * Upstream v0.1.1+ ships:
  *   - report.antiCheatOk      false as soon as an anti-cheat finding exists
  *   - report.governanceOk     false as soon as a governance finding exists
  *   - report.findingsByClass  { antiCheat: [...], governance: [...] }
@@ -16,7 +16,7 @@
  *
  * Policy of this repository (exactly the policy CI applies):
  *   FAIL  anti-cheat findings exist, OR the native audit could not be executed or parsed, OR the
- *         payload does not carry the expected v0.1.1 shape (fail closed, never fail open)
+ *         payload does not carry the expected v0.1.1+ shape (fail closed, never fail open)
  *   PASS  governance findings only. They are printed for CODEOWNERS review but they never block
  *         the delivery: `protected-path-modified` on `.github/` or `tests/e2e/` is exactly what a
  *         legitimate first delivery looks like, and the pipeline itself demands those files.
@@ -144,7 +144,7 @@ async function main(argv) {
         'Usage: node scripts/audit-gate.mjs [--json] [--base <git-ref>]',
         '',
         'Runs the native copilot-deliver audit (--bootstrap, so a repository whose config is not',
-        'at the base ref still gets a meaningful report) and applies upstream v0.1.1 semantics:',
+        'at the base ref still gets a meaningful report) and applies upstream v0.1.1+ semantics:',
         'anti-cheat findings are fatal, governance findings are reported for CODEOWNERS review and',
         'do not block the delivery.',
         '',
@@ -204,7 +204,7 @@ async function main(argv) {
 
   if (!shapeOk) {
     return fail([
-      '  The native audit JSON does not carry the expected v0.1.1 shape',
+      '  The native audit JSON does not carry the expected v0.1.1+ shape',
       '  (ok / antiCheatOk / governanceOk / findings).',
     ]);
   }

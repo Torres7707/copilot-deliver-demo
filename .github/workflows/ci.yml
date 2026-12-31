@@ -67,7 +67,7 @@ jobs:
           else
             copilot-deliver verify --json
           fi
-      - name: Anti-cheat audit (native v0.1.1 severity split)
+      - name: Anti-cheat audit (native v0.1.1+ severity split)
         run: node scripts/audit-gate.mjs --json
       - name: Fail if codegen rewrote a committed artifact
         run: git diff --exit-code -- src/api/generated

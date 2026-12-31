@@ -18,8 +18,8 @@ message. Ask the user only when a genuine blocker makes the choice material.
 
 ## CLI invocation in the integrated terminal
 
-The CLI is a pinned git devDependency (`github:Torres7707/copilot-deliver#bbd49f65a6d48ff1cc78e80f1a28c66ff096983a`,
-version 0.1.1). It builds itself during `pnpm install`, so it is already on disk. Define `<CD>` once
+The CLI is a pinned git devDependency (`github:Torres7707/copilot-deliver#f18166ac51c7232495f437029454e71a2e264fe5`,
+version 0.1.2). It builds itself during `pnpm install`, so it is already on disk. Define `<CD>` once
 at the start of the run and use it for every CLI call in the steps below:
 
 - `./node_modules/.bin/copilot-deliver` when that file exists (the normal case after `pnpm install`);
