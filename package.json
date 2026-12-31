@@ -34,7 +34,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
-    "copilot-deliver": "github:Torres7707/copilot-deliver#78a70af8f54b6417ed570bf628131b2e5098fc07",
+    "copilot-deliver": "github:Torres7707/copilot-deliver#4f19c3dc985971bc034734f8665814b06ffc8807",
     "eslint": "^9.39.5",
     "globals": "^16.0.0",
     "jsdom": "^31.3.0",

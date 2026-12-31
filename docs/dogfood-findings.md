@@ -312,6 +312,41 @@ runtimes - and moves the distinct-model guarantee to `runner.verifierModel` plus
 | 10 | `./node_modules/.bin/copilot-deliver run --config .copilot-deliver.json docs/specs/order-export.md` | exit 2 (generic protected-path denial) | exit 2, `Blocked copilot-deliver "run" invocation: the --config flag is not allowed from agent tool execution ...` |
 
 Rows 4-9 are the negative controls: every protection that existed before still denies with exit 2 and a non-empty single-line `stderr`. Consumed here by updating the pinned commit to `8321a10` and re-running the same command shapes through `hook-pre-tool`.
+
+## F19 — MAJOR: live VS Code `/deliver` conflicts on branch creation, new E2E editing, and pre-creation `git add --dry-run`, plus missing diagnostic logs
+
+**Severity: major (three false denials and one observability gap in a real VS Code GUI `/deliver` run on the pinned CLI `78a70af`).**
+
+- **Symptom:** a real VS Code GUI `/deliver` run for `docs/specs/order-export.md` on the pinned CLI `78a70af` hit three conflicts with the governance rules:
+  1. **Branch creation from `main`:** `git checkout` and `git switch` were completely blocked, so the delivery could not create its own branch:
+     - `git switch -c feat/<slug>` -> exit `2`, stderr `Blocked mutating "git switch" inside agent tool execution.`
+     - `git checkout -b feat/<slug>` -> exit `2`, stderr `Blocked mutating "git checkout" inside agent tool execution.`
+  2. **Probing a new E2E test path before it existed on disk:** `git add --dry-run tests/e2e/probe.spec.ts` was falsely blocked with a misleading protected-path message:
+     - exit `2`, stderr `Blocked "git add" targeting protected path or ancestor "tests/e2e/probe.spec.ts" (matched "tests/e2e/").`
+  3. **Iterative editing of a delivery's own new E2E test:** after Stage 1 created `tests/e2e/order-export.spec.ts`, `edit` could not modify it to fix an arithmetic typo (`$4,202.28` -> `$3,207.48`):
+     - exit `2`, stderr `Blocked mutation of protected path "tests/e2e/order-export.spec.ts" (matched "tests/e2e/").`
+- **Observability gap:** the CLI, runner, and hooks wrote no unified diagnostic logs, so diagnosing these denials required manual screenshots of the VS Code UI instead of inspectable evidence.
+- **Intended denial, NOT a bug:** `ls -a .env*` -> exit `2`, stderr `Blocked shell access to secret environment file ".env" (.env.example is allowed).` This is the legitimate secret redline and must stay denied.
+- **Resolution:** fixed upstream in `copilot-deliver` PR `#18` (`a283724`) and PR `#19` (`4f19c3d`, full commit `4f19c3dc985971bc034734f8665814b06ffc8807`, v0.1.2). PR `#18` allows `HEAD`-based new branch creation, iterative editing of a delivery's own new `tests/e2e/` test files (absent on the delivery base ref), and `git add --dry-run` / `-n` probing before the file exists on disk, while keeping baseline existing tests and all deletions, renames/moves, non-test files, and symlinks blocked. PR `#19` adds the unified redacted diagnostic logs (`.copilot-deliver/logs/cli.jsonl`, `.copilot-deliver/logs/errors.jsonl`, `.copilot-deliver/hooks/pre-tool.jsonl`), the optional default-off `COPILOT_DELIVER_DENY_WEBHOOK`, and `copilot-deliver logs` with `--errors`, `--hooks`, `--json`, `--export`, and guarded `-o` / `--output`. Consumed here by updating the pinned commit to `4f19c3d` and re-running the matrix below through `hook-pre-tool`.
+
+### Before / after (re-verified through `hook-pre-tool` on the pinned CLI)
+
+| # | Command | Before (`78a70af`) | After (`4f19c3d`) |
+|---|---|---|---|
+| 1 | `git switch -c feat/smoke-branch` | exit 2, `Blocked mutating "git switch" inside agent tool execution.` | exit 0, empty stderr (allow) |
+| 2 | `git checkout -b feat/smoke-branch` | exit 2, `Blocked mutating "git checkout" inside agent tool execution.` | exit 0, empty stderr (allow) |
+| 3 | `git add --dry-run tests/e2e/probe-new.spec.ts` (file not on disk) | exit 2, `Blocked "git add" targeting protected path or ancestor "tests/e2e/probe-new.spec.ts" (matched "tests/e2e/").` | exit 0, empty stderr (allow) |
+| 4 | `edit` on existing on-disk newly created `tests/e2e/probe-new.spec.ts` | exit 2, `Blocked mutation of protected path "tests/e2e/probe-new.spec.ts" (matched "tests/e2e/").` (in the GUI run, `edit` on `tests/e2e/order-export.spec.ts` hit the same denial) | exit 0, empty stderr (allow) |
+| 5 | `./node_modules/.bin/copilot-deliver logs --json` (CLI) | exit 1, `error: unknown command 'logs'` (via `hook-pre-tool`, `logs --json` exited 0 while `logs --output .github/hooks/hooks.json` exited 2 with `"logs" subcommand is not on the audited allowlist`) | exit 0, valid JSON output, empty stderr (allow); through `hook-pre-tool` exit 0, empty stderr |
+| 6 | `./node_modules/.bin/copilot-deliver run docs/specs/order-export.md` | exit 0, empty stderr (allowed since `8321a10`) | exit 0, empty stderr (allow) |
+| 7 | `ls -a .env*` (intended secret redline) | exit 2, `Blocked shell access to secret environment file ".env" (.env.example is allowed).` | exit 2, unchanged (still denied) |
+| 8 | `git checkout main` | exit 2, `Blocked mutating "git checkout" inside agent tool execution.` | exit 2, `Blocked mutating "git checkout" inside agent tool execution (switching branches, passing a start-point, or restoring files is disallowed; only creating a new branch from HEAD with "git checkout -b <new-branch>" or "git switch -c <new-branch>" is allowed).` |
+| 9 | `git checkout -- tests/e2e/orders-console.spec.ts` | exit 2, `Blocked mutating "git checkout" inside agent tool execution.` | exit 2, `Blocked mutating "git checkout" inside agent tool execution (switching branches, passing a start-point, or restoring files is disallowed; only creating a new branch from HEAD with "git checkout -b <new-branch>" or "git switch -c <new-branch>" is allowed).` |
+| 10 | `git add tests/e2e/orders-console.spec.ts` | exit 2, `Blocked "git add" targeting protected path or ancestor "tests/e2e/orders-console.spec.ts" (matched "tests/e2e/").` | exit 2, `Blocked "git add" targeting existing protected test "tests/e2e/orders-console.spec.ts" (matched "tests/e2e/"; modifying or deleting tests that already exist on the base ref is blocked).` |
+| 11 | `edit` on baseline existing `tests/e2e/orders-console.spec.ts` | exit 2, `Blocked mutation of protected path "tests/e2e/orders-console.spec.ts" (matched "tests/e2e/").` | exit 2, unchanged (still denied) |
+| 12 | `./node_modules/.bin/copilot-deliver logs --output .github/hooks/hooks.json` | exit 2, `Blocked copilot-deliver "logs" invocation: the "logs" subcommand is not on the audited allowlist. ...` | exit 2, `Blocked copilot-deliver "logs" invocation: the --output flag must not target protected path ".github/hooks/hooks.json" (matched ".github/hooks/"). Audited copilot-deliver subcommands are: run, watch, verify, audit, evidence, checkpoint, doctor, hook-stop, hook-pre-tool, logs. Protected paths may be passed as read-only inputs (for example the run/watch spec argument); guarded flags such as --config, --cwd, --output, --manifest and --canary-file must never target a protected path.` |
+
+Rows 7-12 are the negative controls: every protection that existed before still denies with exit 2 and a non-empty single-line `stderr`, `ls -a .env*` remains the intended secret-redline denial, and the new `logs` `--output` guard also fails closed on protected paths. Consumed here by updating the pinned commit to `4f19c3d` and re-running the matrix above through `hook-pre-tool`.
 ## F10 — Tooling friction encountered while integrating (not copilot-deliver bugs)
 
 - `pnpm run preview -- --host 127.0.0.1` silently drops the flags (pnpm passes them as positional args to
