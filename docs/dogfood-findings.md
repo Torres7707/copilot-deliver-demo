@@ -276,6 +276,42 @@ runtimes - and moves the distinct-model guarantee to `runner.verifierModel` plus
 - **Root cause:** the guard treated "a protected path appears anywhere in the command" as a denial trigger and only whitelisted a few read contexts. `sed` was not in the read-only pipe allow-list, and any redirect on a segment that mentioned a protected path was rejected, so writing the read output to `/tmp` looked like a protected-path mutation.
 - **Resolution:** Fixed upstream in `copilot-deliver` PR #12 (`79a308e`, v0.1.2), which classifies every shell segment as read-only or mutating. Read-only git reads (`show`, `cat-file`, `blame`, `log -p`, `diff`), read-only filters (`sed` without `-i`, `awk`, `head`, `tail`, `grep`, `wc`, `cut`, `less`, `cat`, `column`, `nl`, `od`, `xxd`, `tr`, `sort`, `uniq`, `diff`, `comm`, `jq`, `python -c` printing only) and redirects that resolve outside the repository are allowed, while every mutation into the repository or into a protected path stays denied (`sed -i`, `tee`/`cp`/`mv`/`rm`/`chmod`/`patch` writing into the repository, any redirect into the repository or into a protected path, and the mutating `git` subcommands `checkout`, `restore`, `switch`, `reset`, `clean`, `apply`). Consumed here by updating the pinned commit to `79a308e` and re-verifying both screenshot commands allow (exit 0, empty stderr) while `sed -i`, `tee`, `cp`, `rm`, `chmod` and the mutating `git` subcommands still deny (exit 2).
 
+## F18 — MAJOR: `hook-pre-tool` blocked the documented `run` entry point, an out-of-repo `tee`, and a delivery's own new acceptance test
+
+**Severity: major (three false denials in a single real `/deliver` run on the pinned CLI `79a308e`).**
+
+- **Symptom:** a real `/deliver` run for `docs/specs/order-export.md` in the isolated worktree `demo-gui-deliver-readonly-verify` (recorded command by command in the isolated `demo-gui-deliver-readonly-verify` worktree of that run; the relevant rows of its 15-row command matrix are quoted in the table below) hit three denials the governance rules never intended:
+  1. `./node_modules/.bin/copilot-deliver run docs/specs/order-export.md` -> exit `2`, stderr
+     `Blocked shell command referencing protected path docs/specs/order-export.md (matched "docs/specs/"). Only audited read-only commands, safe git operations, repo gate scripts, and copilot-deliver invocations are allowed.`
+     The tool blocked its own advertised entry point: `README.md` and `.github/copilot-instructions.md` both tell the agent to run exactly this command, and the spec path is protected by design.
+  2. `git show feat/order-export-csv:tests/e2e/orders-console.spec.ts | tee /tmp/x` -> exit `2`, stderr
+     `Blocked piping protected path output into unsafe command "tee".`
+     A pure read-to-scratch operation was denied because `tee` can write files, even though the only target is outside the repository working tree.
+  3. Stage 1 created `tests/e2e/order-export.spec.ts`; Stage 3's `git add tests/e2e/order-export.spec.ts` -> exit `2`, stderr
+     `Blocked "git add" targeting protected path or ancestor "tests/e2e/order-export.spec.ts" (matched "tests/e2e/").`
+     So a first delivery could never commit its own new acceptance tests, and the evidence manifest reflected the working tree instead of the delivered commit.
+- **Root cause:** (1) `run` was missing from `SAFE_DELIVERY_SUBCOMMANDS`, so the whole invocation fell through to the generic "references a protected path" denial; (2) the downstream pipe-taint rule rejected any pipe stage that was not a known read-only filter, without looking at where that stage actually writes; (3) the `git add` allowance for brand-new `tests/e2e/` test files judged newness against `HEAD`, so the same file flipped from allowed to denied the moment the delivery committed it.
+- **Resolution:** Fixed upstream in `copilot-deliver` PR #13 (`8321a10`, v0.1.2, squash commit `8321a109b476a2e4a3e2d107d35c3de2196f8876`):
+  - `run`, `watch` and `hook-stop` are audited `copilot-deliver` subcommands. Their guarded flags are checked instead of being ignored: `--cwd` must not resolve to (or inside) a protected path, and an explicit `--config` is rejected outright because it would replace the repository's own governance configuration (the pinned `.copilot-deliver.json` is auto-discovered). The check also runs for invocations that mention no protected path at all. A blocked `copilot-deliver` invocation now names the audited subcommands and the guarded flags instead of only the matched protected path.
+  - A write-capable pipe stage (`tee`, `cp`, `install`, `dd`) is evaluated per write target with the same reasoning the repository-write rule already used: it is allowed only when every target resolves outside the repository working tree and outside every protected path. `install -d` / `install -D` treat every operand as a write target, and a target that still contains an unexpanded `$VAR` is denied.
+  - "New" for the `git add` / `git commit` allowance on `tests/e2e/` test files is judged against the delivery's base ref (merge-base with `origin/main`, falling back to `main`) — the same reference the official audit gate diffs against — and the target must be an existing regular file, so staging a deletion stays denied and every protected test that already existed on the base ref can still never be modified or deleted.
+
+### Before / after (re-verified through `hook-pre-tool` on the pinned CLI)
+
+| # | Command | Before (`79a308e`) | After (`8321a10`) |
+|---|---|---|---|
+| 1 | `./node_modules/.bin/copilot-deliver run docs/specs/order-export.md` | exit 2, `Blocked shell command referencing protected path docs/specs/order-export.md (matched "docs/specs/") ...` | exit 0, empty stderr (allow) |
+| 2 | `git show feat/order-export-csv:tests/e2e/orders-console.spec.ts \| tee /tmp/x` | exit 2, `Blocked piping protected path output into unsafe command "tee".` | exit 0, empty stderr (allow) |
+| 3 | `git add tests/e2e/order-export.spec.ts` (spec created by this delivery) | exit 2, `Blocked "git add" targeting protected path or ancestor "tests/e2e/order-export.spec.ts" (matched "tests/e2e/").` | exit 0, empty stderr (allow) |
+| 4 | `git add tests/e2e/orders-console.spec.ts` (pre-existing protected test) | exit 2, `Blocked "git add" targeting protected path or ancestor "tests/e2e/orders-console.spec.ts" (matched "tests/e2e/").` | exit 2, unchanged (still denied) |
+| 5 | `git show ... \| tee docs/specs/order-export.md` | exit 2, `Blocked piping protected path output into unsafe command "tee".` | exit 2, unchanged (still denied) |
+| 6 | `git show ... \| tee .github/hooks/hooks.json` | exit 2, `Blocked piping protected path output into unsafe command "tee".` | exit 2, unchanged (still denied) |
+| 7 | `sed -i 's/a/b/' .github/hooks/hooks.json` | exit 2, `Blocked shell command referencing protected path .github/hooks/hooks.json (matched ".github/hooks/") ...` | exit 2, unchanged (still denied) |
+| 8 | `echo x >> .github/hooks/hooks.json` | exit 2, `Blocked shell redirect modifying protected path ".github/hooks/hooks.json" (matched ".github/hooks/").` | exit 2, unchanged (still denied) |
+| 9 | `git checkout -- tests/e2e/orders-console.spec.ts` | exit 2, `Blocked mutating "git checkout" inside agent tool execution.` | exit 2, unchanged (still denied) |
+| 10 | `./node_modules/.bin/copilot-deliver run --config .copilot-deliver.json docs/specs/order-export.md` | exit 2 (generic protected-path denial) | exit 2, `Blocked copilot-deliver "run" invocation: the --config flag is not allowed from agent tool execution ...` |
+
+Rows 4-9 are the negative controls: every protection that existed before still denies with exit 2 and a non-empty single-line `stderr`. Consumed here by updating the pinned commit to `8321a10` and re-running the same command shapes through `hook-pre-tool`.
 ## F10 — Tooling friction encountered while integrating (not copilot-deliver bugs)
 
 - `pnpm run preview -- --host 127.0.0.1` silently drops the flags (pnpm passes them as positional args to
