@@ -280,7 +280,7 @@ runtimes - and moves the distinct-model guarantee to `runner.verifierModel` plus
 
 **Severity: major (three false denials in a single real `/deliver` run on the pinned CLI `79a308e`).**
 
-- **Symptom:** a real `/deliver` run for `docs/specs/order-export.md` in the isolated worktree `demo-gui-deliver-readonly-verify` (recorded command by command in `docs/dogfood-findings-gui-run.md`, rows 1, 9 and 15) hit three denials the governance rules never intended:
+- **Symptom:** a real `/deliver` run for `docs/specs/order-export.md` in the isolated worktree `demo-gui-deliver-readonly-verify` (recorded command by command in the isolated `demo-gui-deliver-readonly-verify` worktree of that run; the relevant rows of its 15-row command matrix are quoted in the table below) hit three denials the governance rules never intended:
   1. `./node_modules/.bin/copilot-deliver run docs/specs/order-export.md` -> exit `2`, stderr
      `Blocked shell command referencing protected path docs/specs/order-export.md (matched "docs/specs/"). Only audited read-only commands, safe git operations, repo gate scripts, and copilot-deliver invocations are allowed.`
      The tool blocked its own advertised entry point: `README.md` and `.github/copilot-instructions.md` both tell the agent to run exactly this command, and the spec path is protected by design.
