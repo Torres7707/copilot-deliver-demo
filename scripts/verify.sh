@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Verification gate wrapper for copilot-deliver v0.1.2.
 #
-# The CLI is a pinned git devDependency (github:Torres7707/copilot-deliver#f18166ac51c7232495f437029454e71a2e264fe5).
+# The CLI is a pinned git devDependency (github:Torres7707/copilot-deliver#ac2b96e546a3162cf51cc40d9d4ef83085b92f0f).
 # Upstream v0.1.2 ships a prepare script, so the dependency builds ITSELF during `pnpm install`
 # and there is no .tools clone+build step any more. The local binary is resolved first, exactly
 # like upstream v0.1.2 generates it.

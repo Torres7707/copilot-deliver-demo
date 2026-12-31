@@ -3,4 +3,4 @@
 # git dependency builds ITSELF during `pnpm install`. The key must be the resolved tarball URL
 # of the pinned commit - a bare `copilot-deliver: true` key does not match.
 allowBuilds:
-  "copilot-deliver@https://codeload.github.com/Torres7707/copilot-deliver/tar.gz/f18166ac51c7232495f437029454e71a2e264fe5": true
+  "copilot-deliver@https://codeload.github.com/Torres7707/copilot-deliver/tar.gz/ac2b96e546a3162cf51cc40d9d4ef83085b92f0f": true
