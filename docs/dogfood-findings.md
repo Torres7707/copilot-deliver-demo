@@ -376,6 +376,59 @@ Rows 7-12 are the negative controls: every protection that existed before still 
 | 11 | `node -e "console.log(require('fs').readFileSync('tests/e2e/orders-console.spec.ts','utf8'))"` | not directly re-run on `4f19c3d` | exit 2, `Blocked shell command referencing protected path tests/e2e/orders-console.spec.ts (matched "tests/e2e/"). Only audited read-only commands, safe git operations, repo gate scripts, and copilot-deliver invocations are allowed.` |
 
 Rows 1-2 are the positive controls for PR #20 and both allow with exit 0. Rows 3-5 are intentional boundary behavior rather than a defect: PR #20 enforces the inline-`node` allowlist inside protected-path chains and on protected/ancestor/`.env*` reads, not as a global ban on standalone side-effecting `node -e`, so a standalone command that writes to `/tmp`, uses `child_process`, or calls `fetch` without referencing a protected path, ancestor, or `.env*` file is allowed (exit 0). Rows 6-11 are the negative controls and all deny with exit 2 and a non-empty single-line `stderr`: chained non-read-only `node -e` commands after an audited protected-path read receive the read-only `node` hint (rows 6-8), standalone protected-ancestor and `.env*` reads are blocked by the ancestor/secret guards (rows 9-10), and protected-path reads remain denied (row 11). Consumed here by updating the pinned commit to `240f99f` and re-running the matrix above through `hook-pre-tool`.
+
+## F21 — MAJOR: `hook-pre-tool` falsely blocked shell redirects that create new `tests/e2e/` tests
+
+**Severity: major (false denial in a real VS Code GUI `/deliver` run on the pinned CLI `240f99f`).**
+
+- **Symptom:** during the VS Code GUI `/deliver` re-test of `order-sort` on branch `feat/order-sort` with pinned CLI `240f99f` (v0.1.2), writing a brand-new `tests/e2e/` acceptance test through a shell redirect was denied, even though the file is absent from the delivery base ref and the same new test is allowed through `edit` / `write_file` and `git add --dry-run`.
+- **Root cause:** the shell redirect write-target guard treated every `tests/e2e/` redirect destination as unconditionally protected and did not reuse the base-ref-absence exemption already applied to new E2E test edits and `git add --dry-run`.
+- **Resolution:** fixed upstream in `copilot-deliver` PR `#22` (`bc22639`), extending `src/hooks/shell-parser.ts` and `src/hooks/pre-tool/shell-eval.ts`: `>` and `>>` (including heredoc writes with a quoted delimiter) may create or append a `tests/e2e/` test file only when it is absent from the delivery base ref, reusing the fail-closed base-ref and protected-pattern checks. Base-ref tests, all other protected paths, and ambiguous targets (substitutions, globbing, quoting) stay denied, and pending or unterminated heredocs fail closed. Consumed here by updating the pinned commit to `59f3d9a` and running the smoke matrix below through `hook-pre-tool`.
+
+### Before / after (smoke through `hook-pre-tool` on the pinned CLI)
+
+| # | Command | Before (`240f99f`) | After (`59f3d9a`) |
+|---|---|---|---|
+| 1 | `echo 'export {};' > tests/e2e/order-sort-smoke.spec.ts` (file absent from the base ref) | not directly re-run on `240f99f` (false deny observed in the GUI re-test) | exit 0, empty stderr (allow) |
+| 2 | `cat > tests/e2e/orders-console.spec.ts << 'EOF'\nexport {};\nEOF` (baseline existing test) | not directly re-run on `240f99f` | exit 2, `Blocked shell redirect modifying protected path "tests/e2e/orders-console.spec.ts" (matched "tests/e2e/"). Use a create/edit tool to write the new test, or confirm the file is newly created by this delivery (it must not already exist on the base ref).` |
+| 3 | `echo 'x' > tests/e2e/orders-console.spec.ts` (baseline existing test) | not directly re-run on `240f99f` | exit 2, same deny message as row 2 |
+
+Row 1 is the positive control for PR #22 (allow, exit 0). Rows 2-3 are the negative controls: a test file already present on the base ref stays protected from redirect writes and denies with exit 2 and a non-empty single-line `stderr`.
+
+## F22 — MAJOR: `hook-pre-tool` falsely blocked heredoc `git commit` messages that mention protected paths
+
+**Severity: major (false denial in a real VS Code GUI `/deliver` run on the pinned CLI `240f99f`).**
+
+- **Symptom:** during the same VS Code GUI `/deliver` re-test of `order-sort` on pinned CLI `240f99f` (v0.1.2), the commit step `git commit -m "$(cat <<'EOF' ...)"` with a multiline message that mentioned `docs/specs/order-sort.md`, `tests/e2e/`, `.github/hooks/`, or `schemas/` was denied, even though the message is plain text and the command is an audited `git commit`.
+- **Root cause:** path-candidate extraction scanned raw heredoc bodies as if they were filesystem arguments, and the command-substitution guard denied any `$(...)` inside a commit command instead of auditing the substitution itself.
+- **Resolution:** fixed upstream in `copilot-deliver` PR `#24` (`59f3d9a`, full commit `59f3d9a0d7cb782a819f0fdbe51e3505c329c862`, v0.1.2), masking heredoc bodies in path-candidate extraction, evaluating embedded substitutions in unquoted heredocs, and relaxing command-substitution denial only for audited-safe outer commands with fully read-only substitutions; `parseGitCommitFlags` also keeps message text out of pathspecs. Protected pathspecs, `.env*`, `git push`, redirects, `--no-verify`, `--all`, `--pathspec-from-file`, and dangerous substitutions stay denied. This pin also includes upstream PR `#21` (`680e51a`) for fail-closed read-only inline `jq` validation. Consumed here by updating the pinned commit to `59f3d9a` and running the smoke matrix below through `hook-pre-tool`.
+
+### Before / after (smoke through `hook-pre-tool` on the pinned CLI)
+
+| # | Command | Before (`240f99f`) | After (`59f3d9a`) |
+|---|---|---|---|
+| 1 | `git commit -m "$(cat <<'EOF'\nchore: smoke commit message\n\nMentions docs/specs/order-sort.md, tests/e2e/ and schemas/order.yaml\nEOF\n)"` | not directly re-run on `240f99f` (false deny observed in the GUI re-test) | exit 0, empty stderr (allow) |
+| 2 | `git commit -m "$(cat <<EOF\n$(rm -rf /)\nEOF\n)"` (unquoted delimiter evaluates the substitution) | not directly re-run on `240f99f` | exit 2, `Blocked destructive "rm" targeting "/".` |
+
+Row 1 is the positive control for PR #24 (allow, exit 0). Row 2 is the negative control: an unquoted heredoc delimiter still evaluates embedded substitutions, so a dangerous substitution denies with exit 2 and a non-empty single-line `stderr`.
+
+## F23 — MAJOR: `hook-pre-tool` falsely blocked read-only `node -e` `for...of` loops
+
+**Severity: major (false denial in a real VS Code GUI `/deliver` run on the pinned CLI `240f99f`).**
+
+- **Symptom:** during the same VS Code GUI `/deliver` re-test of `order-sort` on pinned CLI `240f99f` (v0.1.2), a read-only `node -e` JSON summary that loops over `d.manifest.entries` with `for (const e of ...)` was denied, even though F20 already allows provably read-only inline `node -e` commands.
+- **Root cause:** the F20 recursive-descent allowlist accepted expressions and console output but not loop statements (`for...of`, `for...in`, traditional `for`), so any evidence-summary loop was treated as unverified and denied when chained after an audited protected-path read.
+- **Resolution:** fixed upstream in `copilot-deliver` PR `#23` (`fb112e2`), extending `src/hooks/pre-tool/node-readonly.ts`: read-only `for (const|let x of expr)`, `for (const|let x in expr)`, and traditional `for (let i = <safe value>; <value condition>; i++)` loops (single-statement or block bodies, nested loops, and bound value identifiers as `arr[i]` indexes) are allowed, with every loop body parsed in a cloned scope so loop bindings cannot leak, be redeclared, or be overwritten. Unsupported loop forms, assignments, `++`/`--` updates, unknown calls/members, writes, dynamic `require`/`import`, network/spawn, and `process.exit` stay denied fail-closed. Consumed here by updating the pinned commit to `59f3d9a` and running the smoke matrix below through `hook-pre-tool`.
+
+### Before / after (smoke through `hook-pre-tool` on the pinned CLI)
+
+| # | Command | Before (`240f99f`) | After (`59f3d9a`) |
+|---|---|---|---|
+| 1 | `node -e "const d=JSON.parse(require('fs').readFileSync('/tmp/order-sort-evidence.json','utf8')); for (const e of d.manifest.entries) { console.log(e.id, e.status, e.tests.length); }"` | not directly re-run on `240f99f` (false deny observed in the GUI re-test) | exit 0, empty stderr (allow) |
+| 2 | `./node_modules/.bin/copilot-deliver evidence --spec docs/specs/orders-console.md --json > /tmp/evidence-out.json; node -e "const d=JSON.parse(require('fs').readFileSync('/tmp/evidence-out.json','utf8')); for (const e of d.manifest.entries) { require('fs').writeFileSync('/tmp/evil.txt', e.id); }"` | not directly re-run on `240f99f` | exit 2, `Blocked "node" inside a command that reads a protected path. Put JSON parsing into a single read-only "node -e" call or use "copilot-deliver logs --json".` |
+
+Row 1 is the positive control for PR #23 (allow, exit 0). Row 2 is the negative control: a loop body that writes inside a chained protected-path command stays denied with exit 2 and a non-empty single-line `stderr`.
+
 ## F10 — Tooling friction encountered while integrating (not copilot-deliver bugs)
 
 - `pnpm run preview -- --host 127.0.0.1` silently drops the flags (pnpm passes them as positional args to
